@@ -37,6 +37,8 @@ cp apps/auth/server/.dev.vars.example apps/auth/server/.dev.vars
 pnpm --filter @sebastianahlman/auth-api db:migrate:local
 pnpm --filter @sebastianahlman/auth-api dev
 
-# Admin UI
+# Admin UI (Node SSR locally; Cloudflare plugin used for build/deploy)
 pnpm --filter @sebastianahlman/auth-web dev
 ```
+
+Local admin UI runs on `http://127.0.0.1:3000`. The Cloudflare Vite plugin is enabled for `build`/`preview` only, because `vite dev` currently hits a `module is not defined` bug in that plugin.
