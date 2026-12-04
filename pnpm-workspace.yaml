@@ -3,6 +3,7 @@ packages:
   - "apps/auth/*"
   - "apps/hawaiidev/*"
   - "apps/sebastianahlman/*"
+  - "packages/hawaiidev/*"
   - "packages/*"
   - "packages/auth/*"
   - "packages/ctx/*"
