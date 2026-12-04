@@ -1,0 +1,13 @@
+{
+  "name": "@sebastianahlman/economy",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "check-types": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@sebastianahlman/config": "workspace:*",
+    "typescript": "6.0.3"
+  }
+}
