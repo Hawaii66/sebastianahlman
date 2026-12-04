@@ -1,5 +1,7 @@
 packages:
   - "apps/*"
+  - "apps/hawaiidev/*"
+  - "apps/sebastianahlman/*"
   - "packages/*"
   - "packages/auth/*"
   - "packages/spotify/*"
