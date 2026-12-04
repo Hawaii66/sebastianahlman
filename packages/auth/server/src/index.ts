@@ -30,7 +30,7 @@ export {
   type AuthServerEnv,
   type IAuthDatabase,
   type IAuthEnv,
-  type WithNow,
+  type INow,
 } from "./types";
 export {
   findOrCreateGithubUser,

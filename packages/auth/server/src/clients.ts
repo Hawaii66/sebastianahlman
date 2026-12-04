@@ -6,7 +6,7 @@ import type {
 import type { Context } from "@sebastianahlman/ctx";
 import type { ILogger } from "@sebastianahlman/logger";
 import { eq } from "drizzle-orm";
-import type { IAuthDatabase, WithNow } from "./types";
+import type { IAuthDatabase, INow } from "./types";
 import { AuthError } from "./types";
 
 function toClient(row: {
@@ -57,7 +57,7 @@ export function assertRedirectUri(
 }
 
 export async function createClient(
-  ctx: Context<[IAuthDatabase, ILogger]> & WithNow,
+  ctx: Context<[IAuthDatabase, ILogger, INow]>,
   input: CreateClientInput,
 ) {
   const existing = await getClient(ctx, input.id);
@@ -68,7 +68,7 @@ export async function createClient(
       `Client already exists: ${input.id}`,
     );
   }
-  const createdAt = (ctx.now ?? (() => new Date()))();
+  const createdAt = ctx.now();
   await ctx.db.insert(clients).values({
     id: input.id,
     name: input.name,

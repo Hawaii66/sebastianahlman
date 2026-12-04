@@ -4,10 +4,10 @@ import type { ILogger } from "@sebastianahlman/logger";
 import { and, eq, isNull } from "drizzle-orm";
 import { exportJWK, generateKeyPair, importJWK } from "jose";
 import { randomId } from "./crypto";
-import type { IAuthDatabase, WithNow } from "./types";
+import type { IAuthDatabase, INow } from "./types";
 
 export async function ensureActiveSigningKey(
-  ctx: Context<[IAuthDatabase, ILogger]> & WithNow,
+  ctx: Context<[IAuthDatabase, ILogger, INow]>,
 ) {
   const existing = await ctx.db.query.signingKeys.findFirst({
     where: isNull(signingKeys.revokedAt),
@@ -29,7 +29,7 @@ export async function ensureActiveSigningKey(
   privateJwk.kid = kid;
   privateJwk.alg = "EdDSA";
 
-  const createdAt = (ctx.now ?? (() => new Date()))();
+  const createdAt = ctx.now();
   const row = {
     kid,
     publicJwk: publicJwk as JsonWebKey,
@@ -43,9 +43,7 @@ export async function ensureActiveSigningKey(
   return row;
 }
 
-export async function getJwks(
-  ctx: Context<[IAuthDatabase, ILogger]> & WithNow,
-) {
+export async function getJwks(ctx: Context<[IAuthDatabase, ILogger, INow]>) {
   await ensureActiveSigningKey(ctx);
   const keys = await ctx.db.query.signingKeys.findMany({
     where: isNull(signingKeys.revokedAt),
@@ -61,7 +59,7 @@ export async function getJwks(
 }
 
 export async function getActivePrivateKey(
-  ctx: Context<[IAuthDatabase, ILogger]> & WithNow,
+  ctx: Context<[IAuthDatabase, ILogger, INow]>,
 ) {
   const key = await ensureActiveSigningKey(ctx);
   const privateKey = await importJWK(key.privateJwk, "EdDSA");
@@ -69,10 +67,10 @@ export async function getActivePrivateKey(
 }
 
 export async function revokeSigningKey(
-  ctx: Context<[IAuthDatabase]> & WithNow,
+  ctx: Context<[IAuthDatabase, INow]>,
   kid: string,
 ) {
-  const now = (ctx.now ?? (() => new Date()))();
+  const now = ctx.now();
   await ctx.db
     .update(signingKeys)
     .set({ revokedAt: now })

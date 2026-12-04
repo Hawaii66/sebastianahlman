@@ -2,14 +2,14 @@ import { sessions } from "@sebastianahlman/auth-db";
 import type { Context } from "@sebastianahlman/ctx";
 import { and, eq, gt } from "drizzle-orm";
 import { randomId } from "./crypto";
-import type { IAuthDatabase, IAuthEnv, WithNow } from "./types";
+import type { IAuthDatabase, IAuthEnv, INow } from "./types";
 import { AuthError } from "./types";
 
 export async function createSession(
-  ctx: Context<[IAuthDatabase, IAuthEnv]> & WithNow,
+  ctx: Context<[IAuthDatabase, IAuthEnv, INow]>,
   userId: string,
 ) {
-  const now = (ctx.now ?? (() => new Date()))();
+  const now = ctx.now();
   const expiresAt = new Date(now.getTime() + ctx.env.sessionTtlSeconds * 1000);
   const id = randomId();
   await ctx.db.insert(sessions).values({
@@ -21,10 +21,10 @@ export async function createSession(
 }
 
 export async function getValidSession(
-  ctx: Context<[IAuthDatabase]> & WithNow,
+  ctx: Context<[IAuthDatabase, INow]>,
   sessionId: string,
 ) {
-  const now = (ctx.now ?? (() => new Date()))();
+  const now = ctx.now();
   const session = await ctx.db.query.sessions.findFirst({
     where: and(eq(sessions.id, sessionId), gt(sessions.expiresAt, now)),
   });
@@ -32,7 +32,7 @@ export async function getValidSession(
 }
 
 export async function requireSession(
-  ctx: Context<[IAuthDatabase]> & WithNow,
+  ctx: Context<[IAuthDatabase, INow]>,
   sessionId: string | null,
 ) {
   if (!sessionId) {

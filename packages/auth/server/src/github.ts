@@ -3,7 +3,7 @@ import type { Context } from "@sebastianahlman/ctx";
 import type { ILogger } from "@sebastianahlman/logger";
 import { eq } from "drizzle-orm";
 import { createPkcePair, randomId } from "./crypto";
-import type { IAuthDatabase, IAuthEnv, WithNow } from "./types";
+import type { IAuthDatabase, IAuthEnv, INow } from "./types";
 import { AuthError } from "./types";
 
 type PendingAuthorize = {
@@ -14,12 +14,12 @@ type PendingAuthorize = {
 };
 
 export async function startGithubLogin(
-  ctx: Context<[IAuthDatabase, IAuthEnv, ILogger]> & WithNow,
+  ctx: Context<[IAuthDatabase, IAuthEnv, ILogger, INow]>,
   pending: PendingAuthorize,
 ) {
   const { verifier, challenge } = await createPkcePair();
   const state = randomId();
-  const now = (ctx.now ?? (() => new Date()))();
+  const now = ctx.now();
   const expiresAt = new Date(now.getTime() + 10 * 60 * 1000);
 
   await ctx.db.insert(oauthStates).values({
@@ -41,10 +41,10 @@ export async function startGithubLogin(
 }
 
 export async function consumeOauthState(
-  ctx: Context<[IAuthDatabase]> & WithNow,
+  ctx: Context<[IAuthDatabase, INow]>,
   state: string,
 ) {
-  const now = (ctx.now ?? (() => new Date()))();
+  const now = ctx.now();
   const row = await ctx.db.query.oauthStates.findFirst({
     where: eq(oauthStates.id, state),
   });

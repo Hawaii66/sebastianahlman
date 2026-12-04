@@ -3,11 +3,11 @@ import type { Context } from "@sebastianahlman/ctx";
 import type { ILogger } from "@sebastianahlman/logger";
 import { and, eq } from "drizzle-orm";
 import { randomId } from "./crypto";
-import type { IAuthDatabase, IAuthEnv, WithNow } from "./types";
+import type { IAuthDatabase, IAuthEnv, INow } from "./types";
 import { AuthError } from "./types";
 
 export async function findOrCreateGithubUser(
-  ctx: Context<[IAuthDatabase, ILogger]> & WithNow,
+  ctx: Context<[IAuthDatabase, ILogger, INow]>,
   githubUserId: string,
 ) {
   const existing = await ctx.db.query.identities.findFirst({
@@ -25,7 +25,7 @@ export async function findOrCreateGithubUser(
   }
 
   const userId = randomId();
-  const now = (ctx.now ?? (() => new Date()))();
+  const now = ctx.now();
   await ctx.db.insert(users).values({ id: userId, createdAt: now });
   await ctx.db.insert(identities).values({
     id: randomId(),

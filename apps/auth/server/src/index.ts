@@ -53,6 +53,7 @@ function createCtx(c: {
     db: createDb(c.env.DB),
     env: toAuthEnv(c.env),
     request,
+    now: () => new Date(),
     log: rootLogger.child({
       requestId: request.id,
       method: request.method,

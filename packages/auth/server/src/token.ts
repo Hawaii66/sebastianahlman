@@ -28,7 +28,7 @@ export async function handleToken(
   assertRedirectUri(client, body.redirect_uri);
 
   const codeHash = await sha256Base64Url(body.code);
-  const now = (ctx.now ?? (() => new Date()))();
+  const now = ctx.now();
   const row = await ctx.db.query.codes.findFirst({
     where: eq(codes.codeHash, codeHash),
   });

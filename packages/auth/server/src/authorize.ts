@@ -9,12 +9,7 @@ import { assertRedirectUri, requireClient } from "./clients";
 import { randomId, randomToken, sha256Base64Url } from "./crypto";
 import { startGithubLogin } from "./github";
 import { getValidSession } from "./sessions";
-import type {
-  AuthServerContext,
-  IAuthDatabase,
-  IAuthEnv,
-  WithNow,
-} from "./types";
+import type { AuthServerContext, IAuthDatabase, IAuthEnv, INow } from "./types";
 import { AuthError } from "./types";
 
 export type AuthorizeResult =
@@ -22,7 +17,7 @@ export type AuthorizeResult =
   | { type: "error"; status: number; code: string; message: string };
 
 async function mintAuthorizationCode(
-  ctx: Context<[IAuthDatabase, IAuthEnv]> & WithNow,
+  ctx: Context<[IAuthDatabase, IAuthEnv, INow]>,
   input: {
     clientId: string;
     userId: string;
@@ -32,7 +27,7 @@ async function mintAuthorizationCode(
 ) {
   const code = randomToken(32);
   const codeHash = await sha256Base64Url(code);
-  const now = (ctx.now ?? (() => new Date()))();
+  const now = ctx.now();
   const expiresAt = new Date(now.getTime() + ctx.env.codeTtlSeconds * 1000);
 
   await ctx.db.insert(codes).values({
@@ -115,7 +110,7 @@ export async function handleAuthorize(
 }
 
 export async function completeAuthorizeAfterLogin(
-  ctx: Context<[IAuthDatabase, IAuthEnv, ILogger]> & WithNow,
+  ctx: Context<[IAuthDatabase, IAuthEnv, ILogger, INow]>,
   pending: {
     clientId: string;
     redirectUri: string;
