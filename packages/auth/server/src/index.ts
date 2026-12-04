@@ -25,10 +25,12 @@ export {
 export { handleToken } from "./token";
 export {
   AuthError,
+  type AuthenticatedAuthServerContext,
   type AuthServerContext,
   type AuthServerEnv,
   type IAuthDatabase,
   type IAuthEnv,
+  type WithNow,
 } from "./types";
 export {
   findOrCreateGithubUser,

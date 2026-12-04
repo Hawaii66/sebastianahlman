@@ -1,12 +1,13 @@
 import { signingKeys } from "@sebastianahlman/auth-db";
 import { jwtClaimsSchema } from "@sebastianahlman/auth-schema";
+import type { Context } from "@sebastianahlman/ctx";
 import { eq, isNull } from "drizzle-orm";
 import { decodeProtectedHeader, importJWK, jwtVerify } from "jose";
-import type { AuthServerContext } from "./types";
+import type { IAuthDatabase, IAuthEnv } from "./types";
 import { AuthError } from "./types";
 
 export async function verifyAccessToken(
-  ctx: AuthServerContext,
+  ctx: Context<[IAuthDatabase, IAuthEnv]>,
   token: string,
   audience: string,
 ) {

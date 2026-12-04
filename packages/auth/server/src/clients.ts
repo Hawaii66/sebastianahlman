@@ -3,8 +3,10 @@ import type {
   CreateClientInput,
   UpdateClientInput,
 } from "@sebastianahlman/auth-schema";
+import type { Context } from "@sebastianahlman/ctx";
+import type { ILogger } from "@sebastianahlman/logger";
 import { eq } from "drizzle-orm";
-import type { AuthServerContext } from "./types";
+import type { IAuthDatabase, WithNow } from "./types";
 import { AuthError } from "./types";
 
 function toClient(row: {
@@ -21,19 +23,19 @@ function toClient(row: {
   };
 }
 
-export async function listClients(ctx: AuthServerContext) {
+export async function listClients(ctx: Context<[IAuthDatabase]>) {
   const rows = await ctx.db.query.clients.findMany();
   return rows.map(toClient);
 }
 
-export async function getClient(ctx: AuthServerContext, id: string) {
+export async function getClient(ctx: Context<[IAuthDatabase]>, id: string) {
   const row = await ctx.db.query.clients.findFirst({
     where: eq(clients.id, id),
   });
   return row ? toClient(row) : null;
 }
 
-export async function requireClient(ctx: AuthServerContext, id: string) {
+export async function requireClient(ctx: Context<[IAuthDatabase]>, id: string) {
   const client = await getClient(ctx, id);
   if (!client) {
     throw new AuthError(404, "client_not_found", `Unknown client: ${id}`);
@@ -55,7 +57,7 @@ export function assertRedirectUri(
 }
 
 export async function createClient(
-  ctx: AuthServerContext,
+  ctx: Context<[IAuthDatabase, ILogger]> & WithNow,
   input: CreateClientInput,
 ) {
   const existing = await getClient(ctx, input.id);
@@ -73,6 +75,7 @@ export async function createClient(
     redirectUris: input.redirectUris,
     createdAt,
   });
+  ctx.log.info("client created", { clientId: input.id });
   return toClient({
     id: input.id,
     name: input.name,
@@ -82,7 +85,7 @@ export async function createClient(
 }
 
 export async function updateClient(
-  ctx: AuthServerContext,
+  ctx: Context<[IAuthDatabase, ILogger]>,
   id: string,
   input: UpdateClientInput,
 ) {
@@ -93,6 +96,7 @@ export async function updateClient(
     .update(clients)
     .set({ name, redirectUris })
     .where(eq(clients.id, id));
+  ctx.log.info("client updated", { clientId: id });
   return {
     ...existing,
     name,
@@ -100,7 +104,11 @@ export async function updateClient(
   };
 }
 
-export async function deleteClient(ctx: AuthServerContext, id: string) {
+export async function deleteClient(
+  ctx: Context<[IAuthDatabase, ILogger]>,
+  id: string,
+) {
   await requireClient(ctx, id);
   await ctx.db.delete(clients).where(eq(clients.id, id));
+  ctx.log.info("client deleted", { clientId: id });
 }

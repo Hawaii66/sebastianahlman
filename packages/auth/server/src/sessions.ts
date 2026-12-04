@@ -1,10 +1,14 @@
 import { sessions } from "@sebastianahlman/auth-db";
+import type { Context } from "@sebastianahlman/ctx";
 import { and, eq, gt } from "drizzle-orm";
 import { randomId } from "./crypto";
-import type { AuthServerContext } from "./types";
+import type { IAuthDatabase, IAuthEnv, WithNow } from "./types";
 import { AuthError } from "./types";
 
-export async function createSession(ctx: AuthServerContext, userId: string) {
+export async function createSession(
+  ctx: Context<[IAuthDatabase, IAuthEnv]> & WithNow,
+  userId: string,
+) {
   const now = (ctx.now ?? (() => new Date()))();
   const expiresAt = new Date(now.getTime() + ctx.env.sessionTtlSeconds * 1000);
   const id = randomId();
@@ -17,7 +21,7 @@ export async function createSession(ctx: AuthServerContext, userId: string) {
 }
 
 export async function getValidSession(
-  ctx: AuthServerContext,
+  ctx: Context<[IAuthDatabase]> & WithNow,
   sessionId: string,
 ) {
   const now = (ctx.now ?? (() => new Date()))();
@@ -28,7 +32,7 @@ export async function getValidSession(
 }
 
 export async function requireSession(
-  ctx: AuthServerContext,
+  ctx: Context<[IAuthDatabase]> & WithNow,
   sessionId: string | null,
 ) {
   if (!sessionId) {
@@ -41,6 +45,9 @@ export async function requireSession(
   return session;
 }
 
-export async function revokeSession(ctx: AuthServerContext, sessionId: string) {
+export async function revokeSession(
+  ctx: Context<[IAuthDatabase]>,
+  sessionId: string,
+) {
   await ctx.db.delete(sessions).where(eq(sessions.id, sessionId));
 }

@@ -20,6 +20,7 @@ export async function handleToken(
   try {
     body = tokenRequestSchema.parse(rawBody);
   } catch {
+    ctx.log.warn("token request invalid");
     throw new AuthError(400, "invalid_request", "Invalid token request");
   }
 
@@ -38,11 +39,16 @@ export async function handleToken(
     row.redirectUri !== body.redirect_uri ||
     row.expiresAt.getTime() <= now.getTime()
   ) {
+    ctx.log.warn("authorization code invalid", { clientId: body.client_id });
     throw new AuthError(400, "invalid_grant", "Authorization code is invalid");
   }
 
   const challenge = await sha256Base64Url(body.code_verifier);
   if (challenge !== row.codeChallenge) {
+    ctx.log.warn("pkce verification failed", {
+      clientId: body.client_id,
+      userId: row.userId,
+    });
     throw new AuthError(400, "invalid_grant", "PKCE verification failed");
   }
 
@@ -58,6 +64,12 @@ export async function handleToken(
     .setIssuedAt()
     .setExpirationTime(`${expiresIn}s`)
     .sign(privateKey);
+
+  ctx.log.info("access token issued", {
+    clientId: body.client_id,
+    userId: row.userId,
+    expiresIn,
+  });
 
   return {
     access_token: accessToken,

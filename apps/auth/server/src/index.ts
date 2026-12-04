@@ -7,6 +7,7 @@ import {
 } from "@sebastianahlman/auth-schema";
 import {
   AuthError,
+  type AuthenticatedAuthServerContext,
   type AuthServerContext,
   createClient,
   deleteClient,
@@ -52,7 +53,6 @@ function createCtx(c: {
     db: createDb(c.env.DB),
     env: toAuthEnv(c.env),
     request,
-    auth: null,
     log: rootLogger.child({
       requestId: request.id,
       method: request.method,
@@ -62,7 +62,9 @@ function createCtx(c: {
 }
 
 app.use("*", async (c, next) => {
-  c.set("ctx", createCtx(c));
+  const ctx = createCtx(c);
+  c.set("ctx", ctx);
+  ctx.log.debug("request started");
   await next();
 });
 
@@ -71,9 +73,16 @@ function isSecureIssuer(issuer: string) {
 }
 
 function authErrorJson(
-  c: { json: (data: unknown, status?: ContentfulStatusCode) => Response },
+  c: {
+    get: (key: "ctx") => AuthServerContext;
+    json: (data: unknown, status?: ContentfulStatusCode) => Response;
+  },
   error: AuthError,
 ) {
+  c.get("ctx").log.warn("request failed", {
+    code: error.code,
+    status: error.status,
+  });
   return c.json(
     { error: error.code, error_description: error.message },
     error.status as ContentfulStatusCode,
@@ -135,6 +144,10 @@ app.get("/callback", async (c) => {
     return c.redirect(result.redirectLocation, 302);
   } catch (error) {
     if (error instanceof AuthError) {
+      ctx.log.warn("callback failed", {
+        code: error.code,
+        status: error.status,
+      });
       return c.html(
         `<!doctype html><html><body><h1>${error.code}</h1><p>${error.message}</p></body></html>`,
         error.status as ContentfulStatusCode,
@@ -164,20 +177,20 @@ async function requireAdminAuth(c: {
   env: WorkerBindings;
   req: { raw: Request; header: (name: string) => string | undefined };
   get: (key: "ctx") => AuthServerContext;
-  set: (key: "ctx", value: AuthServerContext) => void;
-}) {
+}): Promise<{ ctx: AuthenticatedAuthServerContext; claims: { sub: string } }> {
   const base = c.get("ctx");
   const token = getBearerOrCookieToken(c.req.raw);
   if (!token) {
+    base.log.warn("admin auth missing token");
     throw new AuthError(401, "unauthorized", "Missing access token");
   }
   const claims = await verifyAccessToken(base, token, ADMIN_CLIENT_ID);
   await requireAdminUser(base, claims.sub);
-  const ctx = {
+  const ctx: AuthenticatedAuthServerContext = {
     ...withAuth(base, { id: claims.sub }),
     log: base.log.child({ userId: claims.sub }),
   };
-  c.set("ctx", ctx);
+  ctx.log.info("admin authenticated", { userId: claims.sub });
   return { ctx, claims };
 }
 

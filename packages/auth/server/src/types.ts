@@ -20,11 +20,19 @@ export type AuthServerEnv = {
 export type IAuthDatabase = ContextInterface<"db", AuthDb>;
 export type IAuthEnv = ContextInterface<"env", AuthServerEnv>;
 
-export type AuthServerContext = Context<
-  [ILogger, IAuthDatabase, IAuth, IRequest, IAuthEnv]
-> & {
+export type WithNow = {
   now?: () => Date;
 };
+
+/** Unauthenticated request context (no auth field). */
+export type AuthServerContext = Context<
+  [ILogger, IAuthDatabase, IRequest, IAuthEnv]
+> &
+  WithNow;
+
+/** Request context after a signed-in user is attached. */
+export type AuthenticatedAuthServerContext = AuthServerContext &
+  Context<[IAuth]>;
 
 export class AuthError extends Error {
   readonly status: number;

@@ -1,7 +1,9 @@
 import { oauthStates } from "@sebastianahlman/auth-db";
+import type { Context } from "@sebastianahlman/ctx";
+import type { ILogger } from "@sebastianahlman/logger";
 import { eq } from "drizzle-orm";
 import { createPkcePair, randomId } from "./crypto";
-import type { AuthServerContext } from "./types";
+import type { IAuthDatabase, IAuthEnv, WithNow } from "./types";
 import { AuthError } from "./types";
 
 type PendingAuthorize = {
@@ -12,7 +14,7 @@ type PendingAuthorize = {
 };
 
 export async function startGithubLogin(
-  ctx: AuthServerContext,
+  ctx: Context<[IAuthDatabase, IAuthEnv, ILogger]> & WithNow,
   pending: PendingAuthorize,
 ) {
   const { verifier, challenge } = await createPkcePair();
@@ -34,10 +36,14 @@ export async function startGithubLogin(
   url.searchParams.set("state", state);
   url.searchParams.set("code_challenge", challenge);
   url.searchParams.set("code_challenge_method", "S256");
+  ctx.log.info("github login started", { clientId: pending.clientId });
   return url.toString();
 }
 
-export async function consumeOauthState(ctx: AuthServerContext, state: string) {
+export async function consumeOauthState(
+  ctx: Context<[IAuthDatabase]> & WithNow,
+  state: string,
+) {
   const now = (ctx.now ?? (() => new Date()))();
   const row = await ctx.db.query.oauthStates.findFirst({
     where: eq(oauthStates.id, state),
@@ -54,7 +60,7 @@ export async function consumeOauthState(ctx: AuthServerContext, state: string) {
 }
 
 export async function exchangeGithubCode(
-  ctx: AuthServerContext,
+  ctx: Context<[IAuthEnv, ILogger]>,
   code: string,
   codeVerifier: string,
 ) {
@@ -74,6 +80,7 @@ export async function exchangeGithubCode(
   });
 
   if (!tokenRes.ok) {
+    ctx.log.error("github token exchange failed", { status: tokenRes.status });
     throw new AuthError(
       502,
       "github_token_error",
@@ -86,6 +93,7 @@ export async function exchangeGithubCode(
     error?: string;
   };
   if (!tokenJson.access_token) {
+    ctx.log.warn("github token missing", { error: tokenJson.error });
     throw new AuthError(
       400,
       "github_token_error",
@@ -101,6 +109,7 @@ export async function exchangeGithubCode(
     },
   });
   if (!userRes.ok) {
+    ctx.log.error("github user fetch failed", { status: userRes.status });
     throw new AuthError(
       502,
       "github_user_error",
@@ -110,6 +119,7 @@ export async function exchangeGithubCode(
 
   const userJson = (await userRes.json()) as { id?: number };
   if (typeof userJson.id !== "number") {
+    ctx.log.error("github user payload missing id");
     throw new AuthError(
       502,
       "github_user_error",

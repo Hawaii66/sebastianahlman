@@ -3,11 +3,18 @@ import {
   type AuthorizeQuery,
   authorizeQuerySchema,
 } from "@sebastianahlman/auth-schema";
+import type { Context } from "@sebastianahlman/ctx";
+import type { ILogger } from "@sebastianahlman/logger";
 import { assertRedirectUri, requireClient } from "./clients";
 import { randomId, randomToken, sha256Base64Url } from "./crypto";
 import { startGithubLogin } from "./github";
 import { getValidSession } from "./sessions";
-import type { AuthServerContext } from "./types";
+import type {
+  AuthServerContext,
+  IAuthDatabase,
+  IAuthEnv,
+  WithNow,
+} from "./types";
 import { AuthError } from "./types";
 
 export type AuthorizeResult =
@@ -15,7 +22,7 @@ export type AuthorizeResult =
   | { type: "error"; status: number; code: string; message: string };
 
 async function mintAuthorizationCode(
-  ctx: AuthServerContext,
+  ctx: Context<[IAuthDatabase, IAuthEnv]> & WithNow,
   input: {
     clientId: string;
     userId: string;
@@ -50,6 +57,7 @@ export async function handleAuthorize(
   try {
     query = authorizeQuerySchema.parse(rawQuery);
   } catch {
+    ctx.log.warn("authorize request invalid");
     return {
       type: "error",
       status: 400,
@@ -80,12 +88,21 @@ export async function handleAuthorize(
       codeChallenge: query.code_challenge,
     });
 
+    ctx.log.info("authorization code issued", {
+      clientId: query.client_id,
+      userId: session.userId,
+    });
+
     const location = new URL(query.redirect_uri);
     location.searchParams.set("code", code);
     location.searchParams.set("state", query.state);
     return { type: "redirect", location: location.toString() };
   } catch (error) {
     if (error instanceof AuthError) {
+      ctx.log.warn("authorize failed", {
+        code: error.code,
+        status: error.status,
+      });
       return {
         type: "error",
         status: error.status,
@@ -98,7 +115,7 @@ export async function handleAuthorize(
 }
 
 export async function completeAuthorizeAfterLogin(
-  ctx: AuthServerContext,
+  ctx: Context<[IAuthDatabase, IAuthEnv, ILogger]> & WithNow,
   pending: {
     clientId: string;
     redirectUri: string;
@@ -114,6 +131,10 @@ export async function completeAuthorizeAfterLogin(
     userId,
     redirectUri: pending.redirectUri,
     codeChallenge: pending.codeChallenge,
+  });
+  ctx.log.info("authorization code issued after login", {
+    clientId: pending.clientId,
+    userId,
   });
   const location = new URL(pending.redirectUri);
   location.searchParams.set("code", code);

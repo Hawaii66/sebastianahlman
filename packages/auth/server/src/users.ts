@@ -1,12 +1,13 @@
 import { identities, users } from "@sebastianahlman/auth-db";
 import type { Context } from "@sebastianahlman/ctx";
+import type { ILogger } from "@sebastianahlman/logger";
 import { and, eq } from "drizzle-orm";
 import { randomId } from "./crypto";
-import type { AuthServerContext, IAuthEnv } from "./types";
+import type { IAuthDatabase, IAuthEnv, WithNow } from "./types";
 import { AuthError } from "./types";
 
 export async function findOrCreateGithubUser(
-  ctx: AuthServerContext,
+  ctx: Context<[IAuthDatabase, ILogger]> & WithNow,
   githubUserId: string,
 ) {
   const existing = await ctx.db.query.identities.findFirst({
@@ -16,6 +17,10 @@ export async function findOrCreateGithubUser(
     ),
   });
   if (existing) {
+    ctx.log.info("github user found", {
+      githubUserId,
+      userId: existing.userId,
+    });
     return { userId: existing.userId, created: false };
   }
 
@@ -28,11 +33,12 @@ export async function findOrCreateGithubUser(
     provider: "github",
     providerUserId: githubUserId,
   });
+  ctx.log.info("github user created", { githubUserId, userId });
   return { userId, created: true };
 }
 
 export async function getGithubUserIdForUser(
-  ctx: AuthServerContext,
+  ctx: Context<[IAuthDatabase]>,
   userId: string,
 ) {
   const identity = await ctx.db.query.identities.findFirst({
@@ -51,9 +57,13 @@ export function isAdminGithubId(
   return ctx.env.adminGithubIds.includes(githubUserId);
 }
 
-export async function requireAdminUser(ctx: AuthServerContext, userId: string) {
+export async function requireAdminUser(
+  ctx: Context<[IAuthDatabase, IAuthEnv, ILogger]>,
+  userId: string,
+) {
   const githubUserId = await getGithubUserIdForUser(ctx, userId);
   if (!githubUserId || !isAdminGithubId(ctx, githubUserId)) {
+    ctx.log.warn("admin check failed", { userId });
     throw new AuthError(403, "forbidden", "Admin privileges required");
   }
   return githubUserId;

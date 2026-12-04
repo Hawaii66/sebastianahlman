@@ -13,11 +13,13 @@ export type IRequest = ContextInterface<
   }
 >;
 
-export type IAuth = ContextInterface<"auth", { id: string } | null>;
+export type AuthUser = { id: string };
+
+export type IAuth = ContextInterface<"auth", AuthUser>;
 
 export function withAuth<T extends object>(
   ctx: T,
-  auth: Exclude<IAuth[1], null>,
-): Omit<T, "auth"> & { auth: Exclude<IAuth[1], null> } {
+  auth: AuthUser,
+): Omit<T, "auth"> & Context<[IAuth]> {
   return { ...ctx, auth };
 }
