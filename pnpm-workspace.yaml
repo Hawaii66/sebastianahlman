@@ -5,6 +5,7 @@ packages:
   - "apps/sebastianahlman/*"
   - "packages/*"
   - "packages/auth/*"
+  - "packages/ctx/*"
   - "packages/spotify/*"
   - "packages/economy/*"
 allowBuilds:
