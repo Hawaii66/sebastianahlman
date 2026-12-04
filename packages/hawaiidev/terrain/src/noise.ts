@@ -26,7 +26,7 @@ function Noise(noise:NoiseFunction2D,position:Position,config:TerrainOptions):nu
         const sampleX = position.x / config.noise.scale * frequency;
         const sampleY = position.y / config.noise.scale * frequency;
 
-        const perlinValue = noise(sampleX, sampleY) * 2 - 1;
+        const perlinValue = noise(sampleX, sampleY);
         noiseHeight += perlinValue * amplitude;
         maxAmplitude += amplitude;
         amplitude *= config.noise.persistence;
@@ -44,7 +44,7 @@ function Noise(noise:NoiseFunction2D,position:Position,config:TerrainOptions):nu
         radius,
     );
 
-    return normalizedHeight * islandFallof;
+    return normalizedHeight * islandFallof + (islandFallof - 1);
 }
 
 export function CreateNoise(config:TerrainOptions):SampleNoise {
