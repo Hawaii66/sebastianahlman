@@ -1,7 +1,8 @@
 import { identities, users } from "@sebastianahlman/auth-db";
+import type { Context } from "@sebastianahlman/ctx";
 import { and, eq } from "drizzle-orm";
 import { randomId } from "./crypto";
-import type { AuthServerContext } from "./types";
+import type { AuthServerContext, IAuthEnv } from "./types";
 import { AuthError } from "./types";
 
 export async function findOrCreateGithubUser(
@@ -43,7 +44,10 @@ export async function getGithubUserIdForUser(
   return identity?.providerUserId ?? null;
 }
 
-export function isAdminGithubId(ctx: AuthServerContext, githubUserId: string) {
+export function isAdminGithubId(
+  ctx: Context<[IAuthEnv]>,
+  githubUserId: string,
+) {
   return ctx.env.adminGithubIds.includes(githubUserId);
 }
 

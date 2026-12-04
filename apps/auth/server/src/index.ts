@@ -7,6 +7,7 @@ import {
 } from "@sebastianahlman/auth-schema";
 import {
   AuthError,
+  type AuthServerContext,
   createClient,
   deleteClient,
   getJwks,
@@ -18,19 +19,52 @@ import {
   updateClient,
   verifyAccessToken,
 } from "@sebastianahlman/auth-server";
+import { withAuth } from "@sebastianahlman/ctx";
+import { createLogger } from "@sebastianahlman/logger";
 import { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { buildSessionCookie, readSessionId } from "./cookies";
 import { toAuthEnv, type WorkerBindings } from "./env";
 
-const app = new Hono<{ Bindings: WorkerBindings }>();
+type AppVariables = {
+  ctx: AuthServerContext;
+};
 
-function createCtx(env: WorkerBindings) {
+const app = new Hono<{ Bindings: WorkerBindings; Variables: AppVariables }>();
+
+const rootLogger = createLogger({ service: "auth-api" });
+
+function createCtx(c: {
+  env: WorkerBindings;
+  req: {
+    method: string;
+    path: string;
+    header: (name: string) => string | undefined;
+  };
+}): AuthServerContext {
+  const request = {
+    id: c.req.header("cf-ray") ?? crypto.randomUUID(),
+    method: c.req.method,
+    path: c.req.path,
+  };
+
   return {
-    db: createDb(env.DB),
-    env: toAuthEnv(env),
+    db: createDb(c.env.DB),
+    env: toAuthEnv(c.env),
+    request,
+    auth: null,
+    log: rootLogger.child({
+      requestId: request.id,
+      method: request.method,
+      path: request.path,
+    }),
   };
 }
+
+app.use("*", async (c, next) => {
+  c.set("ctx", createCtx(c));
+  await next();
+});
 
 function isSecureIssuer(issuer: string) {
   return issuer.startsWith("https://");
@@ -49,12 +83,11 @@ function authErrorJson(
 app.get("/health", (c) => c.json({ ok: true }));
 
 app.get("/.well-known/jwks.json", async (c) => {
-  const ctx = createCtx(c.env);
-  return c.json(await getJwks(ctx));
+  return c.json(await getJwks(c.get("ctx")));
 });
 
 app.get("/authorize", async (c) => {
-  const ctx = createCtx(c.env);
+  const ctx = c.get("ctx");
   const query: Record<string, string | undefined> = {};
   for (const key of [
     "response_type",
@@ -84,7 +117,7 @@ app.get("/authorize", async (c) => {
 });
 
 app.get("/callback", async (c) => {
-  const ctx = createCtx(c.env);
+  const ctx = c.get("ctx");
   try {
     const result = await handleGithubCallback(ctx, {
       code: c.req.query("code"),
@@ -112,7 +145,7 @@ app.get("/callback", async (c) => {
 });
 
 app.post("/token", async (c) => {
-  const ctx = createCtx(c.env);
+  const ctx = c.get("ctx");
   try {
     const contentType = c.req.header("content-type") ?? "";
     const body = contentType.includes("application/json")
@@ -130,14 +163,21 @@ app.post("/token", async (c) => {
 async function requireAdminAuth(c: {
   env: WorkerBindings;
   req: { raw: Request; header: (name: string) => string | undefined };
+  get: (key: "ctx") => AuthServerContext;
+  set: (key: "ctx", value: AuthServerContext) => void;
 }) {
-  const ctx = createCtx(c.env);
+  const base = c.get("ctx");
   const token = getBearerOrCookieToken(c.req.raw);
   if (!token) {
     throw new AuthError(401, "unauthorized", "Missing access token");
   }
-  const claims = await verifyAccessToken(ctx, token, ADMIN_CLIENT_ID);
-  await requireAdminUser(ctx, claims.sub);
+  const claims = await verifyAccessToken(base, token, ADMIN_CLIENT_ID);
+  await requireAdminUser(base, claims.sub);
+  const ctx = {
+    ...withAuth(base, { id: claims.sub }),
+    log: base.log.child({ userId: claims.sub }),
+  };
+  c.set("ctx", ctx);
   return { ctx, claims };
 }
 

@@ -1,4 +1,11 @@
 import type { AuthDb } from "@sebastianahlman/auth-db";
+import type {
+  Context,
+  ContextInterface,
+  IAuth,
+  IRequest,
+} from "@sebastianahlman/ctx";
+import type { ILogger } from "@sebastianahlman/logger";
 
 export type AuthServerEnv = {
   issuer: string;
@@ -10,9 +17,12 @@ export type AuthServerEnv = {
   accessTokenTtlSeconds: number;
 };
 
-export type AuthServerContext = {
-  db: AuthDb;
-  env: AuthServerEnv;
+export type IAuthDatabase = ContextInterface<"db", AuthDb>;
+export type IAuthEnv = ContextInterface<"env", AuthServerEnv>;
+
+export type AuthServerContext = Context<
+  [ILogger, IAuthDatabase, IAuth, IRequest, IAuthEnv]
+> & {
   now?: () => Date;
 };
 

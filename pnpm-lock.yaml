@@ -190,6 +190,12 @@ importers:
       '@sebastianahlman/auth-server':
         specifier: workspace:*
         version: link:../../../packages/auth/server
+      '@sebastianahlman/ctx':
+        specifier: workspace:*
+        version: link:../../../packages/ctx
+      '@sebastianahlman/logger':
+        specifier: workspace:*
+        version: link:../../../packages/logger
       hono:
         specifier: 4.11.7
         version: 4.11.7
@@ -402,6 +408,12 @@ importers:
       '@sebastianahlman/auth-schema':
         specifier: workspace:*
         version: link:../schema
+      '@sebastianahlman/ctx':
+        specifier: workspace:*
+        version: link:../../ctx
+      '@sebastianahlman/logger':
+        specifier: workspace:*
+        version: link:../../logger
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@cloudflare/workers-types@5.20261202.1)
@@ -431,6 +443,15 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/ctx:
+    devDependencies:
+      '@sebastianahlman/config':
+        specifier: workspace:*
+        version: link:../config
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/economy/db:
     dependencies:
       drizzle-orm:
@@ -446,6 +467,19 @@ importers:
       drizzle-kit:
         specifier: 0.31.11
         version: 0.31.11
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
+  packages/logger:
+    dependencies:
+      '@sebastianahlman/ctx':
+        specifier: workspace:*
+        version: link:../ctx
+    devDependencies:
+      '@sebastianahlman/config':
+        specifier: workspace:*
+        version: link:../config
       typescript:
         specifier: 6.0.3
         version: 6.0.3

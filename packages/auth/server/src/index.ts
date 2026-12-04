@@ -23,7 +23,13 @@ export {
   revokeSession,
 } from "./sessions";
 export { handleToken } from "./token";
-export { AuthError, type AuthServerContext, type AuthServerEnv } from "./types";
+export {
+  AuthError,
+  type AuthServerContext,
+  type AuthServerEnv,
+  type IAuthDatabase,
+  type IAuthEnv,
+} from "./types";
 export {
   findOrCreateGithubUser,
   getGithubUserIdForUser,

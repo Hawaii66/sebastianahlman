@@ -16,6 +16,8 @@
     "@sebastianahlman/auth-db": "workspace:*",
     "@sebastianahlman/auth-schema": "workspace:*",
     "@sebastianahlman/auth-server": "workspace:*",
+    "@sebastianahlman/ctx": "workspace:*",
+    "@sebastianahlman/logger": "workspace:*",
     "hono": "4.11.7"
   },
   "devDependencies": {
