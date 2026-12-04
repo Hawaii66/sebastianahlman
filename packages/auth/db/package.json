@@ -1,0 +1,22 @@
+{
+  "name": "@sebastianahlman/auth-db",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "drizzle-orm": "0.45.4"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261202.1",
+    "@sebastianahlman/config": "workspace:*",
+    "drizzle-kit": "0.31.11",
+    "typescript": "6.0.3"
+  }
+}
