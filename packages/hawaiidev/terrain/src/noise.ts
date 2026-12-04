@@ -12,7 +12,13 @@ function IslandFalloff(x: number, z: number, size: number): number {
     return 0;
   }
 
-  const smooth = distance * distance * (3 - 2 * distance);
+  const edgeStart = 0.9;
+  if (distance <= edgeStart) {
+    return 1;
+  }
+
+  const t = (distance - edgeStart) / (1 - edgeStart);
+  const smooth = t * t * (3 - 2 * t);
   return 1 - smooth;
 }
 

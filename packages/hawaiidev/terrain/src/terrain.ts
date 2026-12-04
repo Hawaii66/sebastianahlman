@@ -64,5 +64,5 @@ function GetHeightBand(height: number, bands: HeightBand[]): HeightBand {
             return band;
         }
     }
-    return bands[0];
+    return bands[bands.length - 1];
 }

@@ -15,9 +15,9 @@ export const GrassTerrain: TerrainOptionsWithDefaults = (seed) => ({
     },
     height: {
         bands: [
-            { height: -0.2, colors: DefaultWaterColors }, 
-            { height: 0.0, colors: DefaultGrassColors }, 
-            { height: 0.5, colors: ["#964B00"] }, 
+            { height: -0.35, colors: DefaultWaterColors }, 
+            { height: 0.3, colors: DefaultGrassColors }, 
+            { height: 0.8, colors: ["#964B00"] }, 
             { height: 1.0, colors: ["#ffffff"] } 
         ]
     }
