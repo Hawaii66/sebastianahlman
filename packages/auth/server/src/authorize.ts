@@ -1,0 +1,122 @@
+import { codes } from "@sebastianahlman/auth-db";
+import {
+  type AuthorizeQuery,
+  authorizeQuerySchema,
+} from "@sebastianahlman/auth-schema";
+import { assertRedirectUri, requireClient } from "./clients";
+import { randomId, randomToken, sha256Base64Url } from "./crypto";
+import { startGithubLogin } from "./github";
+import { getValidSession } from "./sessions";
+import type { AuthServerContext } from "./types";
+import { AuthError } from "./types";
+
+export type AuthorizeResult =
+  | { type: "redirect"; location: string }
+  | { type: "error"; status: number; code: string; message: string };
+
+async function mintAuthorizationCode(
+  ctx: AuthServerContext,
+  input: {
+    clientId: string;
+    userId: string;
+    redirectUri: string;
+    codeChallenge: string;
+  },
+) {
+  const code = randomToken(32);
+  const codeHash = await sha256Base64Url(code);
+  const now = (ctx.now ?? (() => new Date()))();
+  const expiresAt = new Date(now.getTime() + ctx.env.codeTtlSeconds * 1000);
+
+  await ctx.db.insert(codes).values({
+    id: randomId(),
+    clientId: input.clientId,
+    userId: input.userId,
+    codeHash,
+    redirectUri: input.redirectUri,
+    codeChallenge: input.codeChallenge,
+    expiresAt,
+  });
+
+  return code;
+}
+
+export async function handleAuthorize(
+  ctx: AuthServerContext,
+  rawQuery: Record<string, string | undefined>,
+  sessionId: string | null,
+): Promise<AuthorizeResult> {
+  let query: AuthorizeQuery;
+  try {
+    query = authorizeQuerySchema.parse(rawQuery);
+  } catch {
+    return {
+      type: "error",
+      status: 400,
+      code: "invalid_request",
+      message: "Invalid authorize request",
+    };
+  }
+
+  try {
+    const client = await requireClient(ctx, query.client_id);
+    assertRedirectUri(client, query.redirect_uri);
+
+    const session = sessionId ? await getValidSession(ctx, sessionId) : null;
+    if (!session) {
+      const location = await startGithubLogin(ctx, {
+        clientId: query.client_id,
+        redirectUri: query.redirect_uri,
+        codeChallenge: query.code_challenge,
+        appState: query.state,
+      });
+      return { type: "redirect", location };
+    }
+
+    const code = await mintAuthorizationCode(ctx, {
+      clientId: query.client_id,
+      userId: session.userId,
+      redirectUri: query.redirect_uri,
+      codeChallenge: query.code_challenge,
+    });
+
+    const location = new URL(query.redirect_uri);
+    location.searchParams.set("code", code);
+    location.searchParams.set("state", query.state);
+    return { type: "redirect", location: location.toString() };
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return {
+        type: "error",
+        status: error.status,
+        code: error.code,
+        message: error.message,
+      };
+    }
+    throw error;
+  }
+}
+
+export async function completeAuthorizeAfterLogin(
+  ctx: AuthServerContext,
+  pending: {
+    clientId: string;
+    redirectUri: string;
+    codeChallenge: string;
+    appState: string;
+  },
+  userId: string,
+) {
+  const client = await requireClient(ctx, pending.clientId);
+  assertRedirectUri(client, pending.redirectUri);
+  const code = await mintAuthorizationCode(ctx, {
+    clientId: pending.clientId,
+    userId,
+    redirectUri: pending.redirectUri,
+    codeChallenge: pending.codeChallenge,
+  });
+  const location = new URL(pending.redirectUri);
+  location.searchParams.set("code", code);
+  location.searchParams.set("state", pending.appState);
+  return location.toString();
+}

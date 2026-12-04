@@ -1,0 +1,27 @@
+{
+  "name": "@sebastianahlman/auth-api",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "build": "wrangler deploy --dry-run --outdir=dist",
+    "check-types": "tsc --noEmit",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:staging": "wrangler d1 migrations apply DB --remote --env staging",
+    "db:migrate:production": "wrangler d1 migrations apply DB --remote --env production"
+  },
+  "dependencies": {
+    "@sebastianahlman/auth-client-server": "workspace:*",
+    "@sebastianahlman/auth-db": "workspace:*",
+    "@sebastianahlman/auth-schema": "workspace:*",
+    "@sebastianahlman/auth-server": "workspace:*",
+    "hono": "4.11.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261202.1",
+    "@sebastianahlman/config": "workspace:*",
+    "typescript": "6.0.3",
+    "wrangler": "4.171.0"
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sebastianahlman-auth",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "dev": {
+    "port": 8787
+  },
+  "vars": {
+    "AUTH_ISSUER": "http://127.0.0.1:8787",
+    "ADMIN_GITHUB_IDS": "",
+    "SESSION_TTL_SECONDS": "2592000",
+    "CODE_TTL_SECONDS": "300",
+    "ACCESS_TOKEN_TTL_SECONDS": "3600"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sa-auth",
+      "database_id": "8f1c0b2e-6a4d-4e1a-9c3b-111111111111",
+      "migrations_dir": "../../../packages/auth/db/migrations"
+    }
+  ],
+  "env": {
+    "staging": {
+      "name": "sebastianahlman-auth-staging",
+      "vars": {
+        "AUTH_ISSUER": "https://auth-staging.sebastianahlman.se",
+        "ADMIN_GITHUB_IDS": "",
+        "SESSION_TTL_SECONDS": "2592000",
+        "CODE_TTL_SECONDS": "300",
+        "ACCESS_TOKEN_TTL_SECONDS": "3600"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "sa-auth-staging",
+          "database_id": "8f1c0b2e-6a4d-4e1a-9c3b-111111111112",
+          "migrations_dir": "../../../packages/auth/db/migrations"
+        }
+      ]
+    },
+    "production": {
+      "vars": {
+        "AUTH_ISSUER": "https://auth.sebastianahlman.se",
+        "ADMIN_GITHUB_IDS": "",
+        "SESSION_TTL_SECONDS": "2592000",
+        "CODE_TTL_SECONDS": "300",
+        "ACCESS_TOKEN_TTL_SECONDS": "3600"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "sa-auth",
+          "database_id": "8f1c0b2e-6a4d-4e1a-9c3b-111111111111",
+          "migrations_dir": "../../../packages/auth/db/migrations"
+        }
+      ]
+    }
+  }
+}

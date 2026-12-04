@@ -3,3 +3,6 @@ dist/
 .astro/
 .wrangler/
 .turbo/
+.dev.vars
+apps/**/.dev.vars
+

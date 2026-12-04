@@ -8,7 +8,8 @@
       "!**/.astro",
       "!**/*.astro",
       "!**/.wrangler",
-      "!**/.turbo"
+      "!**/.turbo",
+      "!**/routeTree.gen.ts"
     ]
   },
   "formatter": {

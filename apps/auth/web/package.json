@@ -1,0 +1,32 @@
+{
+  "name": "@sebastianahlman/auth-web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev --port 3000",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check-types": "tsc --noEmit",
+    "deploy": "pnpm build && wrangler deploy"
+  },
+  "dependencies": {
+    "@sebastianahlman/auth-client-server": "workspace:*",
+    "@sebastianahlman/auth-client-web": "workspace:*",
+    "@sebastianahlman/auth-schema": "workspace:*",
+    "@tanstack/react-router": "1.170.0",
+    "@tanstack/react-start": "1.170.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "1.72.0",
+    "@sebastianahlman/config": "workspace:*",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "typescript": "6.0.3",
+    "vite": "8.4.1",
+    "wrangler": "4.171.0"
+  }
+}

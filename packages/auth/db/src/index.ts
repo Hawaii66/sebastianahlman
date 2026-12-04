@@ -1,2 +1,10 @@
 export { type AuthDb, createDb } from "./client";
-export {  } from "./schema";
+export {
+  clients,
+  codes,
+  identities,
+  oauthStates,
+  sessions,
+  signingKeys,
+  users,
+} from "./schema";

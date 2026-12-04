@@ -1,0 +1,44 @@
+import { completeAuthorizeAfterLogin } from "./authorize";
+import { consumeOauthState, exchangeGithubCode } from "./github";
+import { createSession } from "./sessions";
+import type { AuthServerContext } from "./types";
+import { AuthError } from "./types";
+import { findOrCreateGithubUser } from "./users";
+
+export type GithubCallbackResult = {
+  redirectLocation: string;
+  sessionId: string;
+  sessionExpiresAt: Date;
+};
+
+export async function handleGithubCallback(
+  ctx: AuthServerContext,
+  input: { code?: string; state?: string; error?: string },
+): Promise<GithubCallbackResult> {
+  if (input.error) {
+    throw new AuthError(400, "github_denied", input.error);
+  }
+  if (!input.code || !input.state) {
+    throw new AuthError(400, "invalid_request", "Missing code or state");
+  }
+
+  const oauthState = await consumeOauthState(ctx, input.state);
+  const { githubUserId } = await exchangeGithubCode(
+    ctx,
+    input.code,
+    oauthState.codeVerifier,
+  );
+  const { userId } = await findOrCreateGithubUser(ctx, githubUserId);
+  const session = await createSession(ctx, userId);
+  const redirectLocation = await completeAuthorizeAfterLogin(
+    ctx,
+    oauthState.pendingAuthorize,
+    userId,
+  );
+
+  return {
+    redirectLocation,
+    sessionId: session.id,
+    sessionExpiresAt: session.expiresAt,
+  };
+}

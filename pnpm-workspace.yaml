@@ -1,5 +1,6 @@
 packages:
   - "apps/*"
+  - "apps/auth/*"
   - "apps/hawaiidev/*"
   - "apps/sebastianahlman/*"
   - "packages/*"
@@ -26,3 +27,4 @@ minimumReleaseAgeExclude:
   - miniflare@5.20261201.0-beta
   - wrangler@4.171.0
   - "@cloudflare/vitest-plugin@1.10.3"
+  - "@cloudflare/vite-plugin@1.72.0"

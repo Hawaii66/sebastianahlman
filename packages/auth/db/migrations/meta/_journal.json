@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1796355624717,
+      "tag": "0000_noisy_sister_grimm",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796355700000,
+      "tag": "0001_seed_admin_client",
+      "breakpoints": true
+    }
+  ]
+}

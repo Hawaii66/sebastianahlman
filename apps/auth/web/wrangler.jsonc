@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sebastianahlman-auth-admin",
+  "compatibility_date": "2026-12-04",
+  "main": "@tanstack/react-start/server-entry",
+  "vars": {
+    "AUTH_BASE_URL": "http://127.0.0.1:8787",
+    "ADMIN_ORIGIN": "http://127.0.0.1:3000"
+  },
+  "env": {
+    "staging": {
+      "name": "sebastianahlman-auth-admin-staging",
+      "vars": {
+        "AUTH_BASE_URL": "https://auth-staging.sebastianahlman.se",
+        "ADMIN_ORIGIN": "https://admin-staging.sebastianahlman.se"
+      }
+    },
+    "production": {
+      "vars": {
+        "AUTH_BASE_URL": "https://auth.sebastianahlman.se",
+        "ADMIN_ORIGIN": "https://admin.sebastianahlman.se"
+      }
+    }
+  }
+}

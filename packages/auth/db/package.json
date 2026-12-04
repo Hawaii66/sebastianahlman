@@ -11,7 +11,8 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
-    "drizzle-orm": "0.45.4"
+    "drizzle-orm": "0.45.4",
+    "nothing": "^0.1.0"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261202.1",
