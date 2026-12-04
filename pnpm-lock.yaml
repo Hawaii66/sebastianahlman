@@ -522,6 +522,25 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/hawaiidev/terrain-test:
+    dependencies:
+      '@sebastianahlman/terrain':
+        specifier: workspace:*
+        version: link:../terrain
+    devDependencies:
+      '@sebastianahlman/config':
+        specifier: workspace:*
+        version: link:../../config
+      '@types/node':
+        specifier: 18.19.130
+        version: 18.19.130
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/spotify/db:
     dependencies:
       drizzle-orm:

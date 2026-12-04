@@ -35,8 +35,14 @@ function Noise(noise:NoiseFunction2D,position:Position,config:TerrainOptions):nu
     
     const normalizedHeight = (noiseHeight / maxAmplitude);
 
+    const centerX = (config.size.width - 1) / 2;
+    const centerY = (config.size.height - 1) / 2;
     const radius = Math.min(config.size.width, config.size.height) / 2;
-    const islandFallof = IslandFalloff(position.x, position.y, radius);
+    const islandFallof = IslandFalloff(
+        position.x - centerX,
+        position.y - centerY,
+        radius,
+    );
 
     return normalizedHeight * islandFallof;
 }
