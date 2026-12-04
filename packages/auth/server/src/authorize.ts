@@ -5,8 +5,9 @@ import {
 } from "@sebastianahlman/auth-schema";
 import type { Context } from "@sebastianahlman/ctx";
 import type { ILogger } from "@sebastianahlman/logger";
+import type { IRandom } from "@sebastianahlman/random";
 import { assertRedirectUri, requireClient } from "./clients";
-import { randomId, randomToken, sha256Base64Url } from "./crypto";
+import { sha256Base64Url } from "./crypto";
 import { startGithubLogin } from "./github";
 import { getValidSession } from "./sessions";
 import type { AuthServerContext, IAuthDatabase, IAuthEnv, INow } from "./types";
@@ -17,7 +18,7 @@ export type AuthorizeResult =
   | { type: "error"; status: number; code: string; message: string };
 
 async function mintAuthorizationCode(
-  ctx: Context<[IAuthDatabase, IAuthEnv, INow]>,
+  ctx: Context<[IAuthDatabase, IAuthEnv, INow, IRandom]>,
   input: {
     clientId: string;
     userId: string;
@@ -25,13 +26,13 @@ async function mintAuthorizationCode(
     codeChallenge: string;
   },
 ) {
-  const code = randomToken(32);
+  const code = ctx.random.token(32);
   const codeHash = await sha256Base64Url(code);
   const now = ctx.now();
   const expiresAt = new Date(now.getTime() + ctx.env.codeTtlSeconds * 1000);
 
   await ctx.db.insert(codes).values({
-    id: randomId(),
+    id: ctx.random.id(),
     clientId: input.clientId,
     userId: input.userId,
     codeHash,
@@ -110,7 +111,7 @@ export async function handleAuthorize(
 }
 
 export async function completeAuthorizeAfterLogin(
-  ctx: Context<[IAuthDatabase, IAuthEnv, ILogger, INow]>,
+  ctx: Context<[IAuthDatabase, IAuthEnv, ILogger, INow, IRandom]>,
   pending: {
     clientId: string;
     redirectUri: string;

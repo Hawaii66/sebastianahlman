@@ -1,9 +1,17 @@
 import { oauthStates } from "@sebastianahlman/auth-db";
 import type { Context } from "@sebastianahlman/ctx";
 import type { ILogger } from "@sebastianahlman/logger";
+import type { IRandom } from "@sebastianahlman/random";
 import { eq } from "drizzle-orm";
-import { createPkcePair, randomId } from "./crypto";
-import type { IAuthDatabase, IAuthEnv, INow } from "./types";
+import { createPkcePair } from "./crypto";
+import type {
+  AuthServerEnv,
+  GithubClient,
+  IAuthDatabase,
+  IAuthEnv,
+  IGithub,
+  INow,
+} from "./types";
 import { AuthError } from "./types";
 
 type PendingAuthorize = {
@@ -13,12 +21,86 @@ type PendingAuthorize = {
   appState: string;
 };
 
+export function createGithubClient(env: AuthServerEnv): GithubClient {
+  return {
+    async exchangeCode(input) {
+      const tokenRes = await fetch(
+        "https://github.com/login/oauth/access_token",
+        {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            client_id: env.githubClientId,
+            client_secret: env.githubClientSecret,
+            code: input.code,
+            redirect_uri: input.redirectUri,
+            code_verifier: input.codeVerifier,
+          }),
+        },
+      );
+
+      if (!tokenRes.ok) {
+        throw new AuthError(
+          502,
+          "github_token_error",
+          "GitHub token exchange failed",
+        );
+      }
+
+      const tokenJson = (await tokenRes.json()) as {
+        access_token?: string;
+        error?: string;
+      };
+      if (!tokenJson.access_token) {
+        throw new AuthError(
+          400,
+          "github_token_error",
+          tokenJson.error ?? "GitHub did not return an access token",
+        );
+      }
+
+      return { accessToken: tokenJson.access_token };
+    },
+
+    async getUser(accessToken) {
+      const userRes = await fetch("https://api.github.com/user", {
+        headers: {
+          Accept: "application/vnd.github+json",
+          Authorization: `Bearer ${accessToken}`,
+          "User-Agent": "sebastianahlman-auth",
+        },
+      });
+      if (!userRes.ok) {
+        throw new AuthError(
+          502,
+          "github_user_error",
+          "Failed to fetch GitHub user",
+        );
+      }
+
+      const userJson = (await userRes.json()) as { id?: number };
+      if (typeof userJson.id !== "number") {
+        throw new AuthError(
+          502,
+          "github_user_error",
+          "GitHub user payload missing id",
+        );
+      }
+
+      return { id: String(userJson.id) };
+    },
+  };
+}
+
 export async function startGithubLogin(
-  ctx: Context<[IAuthDatabase, IAuthEnv, ILogger, INow]>,
+  ctx: Context<[IAuthDatabase, IAuthEnv, ILogger, INow, IRandom]>,
   pending: PendingAuthorize,
 ) {
-  const { verifier, challenge } = await createPkcePair();
-  const state = randomId();
+  const { verifier, challenge } = await createPkcePair(ctx);
+  const state = ctx.random.id();
   const now = ctx.now();
   const expiresAt = new Date(now.getTime() + 10 * 60 * 1000);
 
@@ -60,72 +142,29 @@ export async function consumeOauthState(
 }
 
 export async function exchangeGithubCode(
-  ctx: Context<[IAuthEnv, ILogger]>,
+  ctx: Context<[IAuthEnv, ILogger, IGithub]>,
   code: string,
   codeVerifier: string,
 ) {
-  const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
-    method: "POST",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      client_id: ctx.env.githubClientId,
-      client_secret: ctx.env.githubClientSecret,
+  try {
+    const { accessToken } = await ctx.github.exchangeCode({
       code,
-      redirect_uri: `${ctx.env.issuer}/callback`,
-      code_verifier: codeVerifier,
-    }),
-  });
-
-  if (!tokenRes.ok) {
-    ctx.log.error("github token exchange failed", { status: tokenRes.status });
-    throw new AuthError(
-      502,
-      "github_token_error",
-      "GitHub token exchange failed",
-    );
+      codeVerifier,
+      redirectUri: `${ctx.env.issuer}/callback`,
+    });
+    const user = await ctx.github.getUser(accessToken);
+    return { githubUserId: user.id };
+  } catch (error) {
+    if (error instanceof AuthError) {
+      if (error.code === "github_token_error") {
+        ctx.log.error("github token exchange failed", {
+          message: error.message,
+        });
+      } else {
+        ctx.log.error("github user fetch failed", { message: error.message });
+      }
+      throw error;
+    }
+    throw error;
   }
-
-  const tokenJson = (await tokenRes.json()) as {
-    access_token?: string;
-    error?: string;
-  };
-  if (!tokenJson.access_token) {
-    ctx.log.warn("github token missing", { error: tokenJson.error });
-    throw new AuthError(
-      400,
-      "github_token_error",
-      tokenJson.error ?? "GitHub did not return an access token",
-    );
-  }
-
-  const userRes = await fetch("https://api.github.com/user", {
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${tokenJson.access_token}`,
-      "User-Agent": "sebastianahlman-auth",
-    },
-  });
-  if (!userRes.ok) {
-    ctx.log.error("github user fetch failed", { status: userRes.status });
-    throw new AuthError(
-      502,
-      "github_user_error",
-      "Failed to fetch GitHub user",
-    );
-  }
-
-  const userJson = (await userRes.json()) as { id?: number };
-  if (typeof userJson.id !== "number") {
-    ctx.log.error("github user payload missing id");
-    throw new AuthError(
-      502,
-      "github_user_error",
-      "GitHub user payload missing id",
-    );
-  }
-
-  return { githubUserId: String(userJson.id) };
 }

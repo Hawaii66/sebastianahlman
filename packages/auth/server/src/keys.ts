@@ -1,13 +1,13 @@
 import { signingKeys } from "@sebastianahlman/auth-db";
 import type { Context } from "@sebastianahlman/ctx";
 import type { ILogger } from "@sebastianahlman/logger";
+import type { IRandom } from "@sebastianahlman/random";
 import { and, eq, isNull } from "drizzle-orm";
 import { exportJWK, generateKeyPair, importJWK } from "jose";
-import { randomId } from "./crypto";
 import type { IAuthDatabase, INow } from "./types";
 
 export async function ensureActiveSigningKey(
-  ctx: Context<[IAuthDatabase, ILogger, INow]>,
+  ctx: Context<[IAuthDatabase, ILogger, INow, IRandom]>,
 ) {
   const existing = await ctx.db.query.signingKeys.findFirst({
     where: isNull(signingKeys.revokedAt),
@@ -20,7 +20,7 @@ export async function ensureActiveSigningKey(
     crv: "Ed25519",
     extractable: true,
   });
-  const kid = randomId();
+  const kid = ctx.random.id();
   const publicJwk = await exportJWK(publicKey);
   const privateJwk = await exportJWK(privateKey);
   publicJwk.kid = kid;
@@ -43,7 +43,9 @@ export async function ensureActiveSigningKey(
   return row;
 }
 
-export async function getJwks(ctx: Context<[IAuthDatabase, ILogger, INow]>) {
+export async function getJwks(
+  ctx: Context<[IAuthDatabase, ILogger, INow, IRandom]>,
+) {
   await ensureActiveSigningKey(ctx);
   const keys = await ctx.db.query.signingKeys.findMany({
     where: isNull(signingKeys.revokedAt),
@@ -59,7 +61,7 @@ export async function getJwks(ctx: Context<[IAuthDatabase, ILogger, INow]>) {
 }
 
 export async function getActivePrivateKey(
-  ctx: Context<[IAuthDatabase, ILogger, INow]>,
+  ctx: Context<[IAuthDatabase, ILogger, INow, IRandom]>,
 ) {
   const key = await ensureActiveSigningKey(ctx);
   const privateKey = await importJWK(key.privateJwk, "EdDSA");

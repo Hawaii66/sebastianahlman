@@ -15,6 +15,7 @@
     "@sebastianahlman/auth-schema": "workspace:*",
     "@sebastianahlman/ctx": "workspace:*",
     "@sebastianahlman/logger": "workspace:*",
+    "@sebastianahlman/random": "workspace:*",
     "drizzle-orm": "0.45.4",
     "jose": "6.1.3",
     "zod": "4.3.6"

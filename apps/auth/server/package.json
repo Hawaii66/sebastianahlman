@@ -18,6 +18,7 @@
     "@sebastianahlman/auth-server": "workspace:*",
     "@sebastianahlman/ctx": "workspace:*",
     "@sebastianahlman/logger": "workspace:*",
+    "@sebastianahlman/random": "workspace:*",
     "hono": "4.11.7"
   },
   "devDependencies": {

@@ -10,6 +10,7 @@ import {
   type AuthenticatedAuthServerContext,
   type AuthServerContext,
   createClient,
+  createGithubClient,
   deleteClient,
   getJwks,
   handleAuthorize,
@@ -22,6 +23,7 @@ import {
 } from "@sebastianahlman/auth-server";
 import { withAuth } from "@sebastianahlman/ctx";
 import { createLogger } from "@sebastianahlman/logger";
+import { createRandom } from "@sebastianahlman/random";
 import { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { buildSessionCookie, readSessionId } from "./cookies";
@@ -34,6 +36,7 @@ type AppVariables = {
 const app = new Hono<{ Bindings: WorkerBindings; Variables: AppVariables }>();
 
 const rootLogger = createLogger({ service: "auth-api" });
+const random = createRandom();
 
 function createCtx(c: {
   env: WorkerBindings;
@@ -44,16 +47,19 @@ function createCtx(c: {
   };
 }): AuthServerContext {
   const request = {
-    id: c.req.header("cf-ray") ?? crypto.randomUUID(),
+    id: c.req.header("cf-ray") ?? random.id(),
     method: c.req.method,
     path: c.req.path,
   };
+  const env = toAuthEnv(c.env);
 
   return {
     db: createDb(c.env.DB),
-    env: toAuthEnv(c.env),
+    env,
     request,
     now: () => new Date(),
+    random,
+    github: createGithubClient(env),
     log: rootLogger.child({
       requestId: request.id,
       method: request.method,

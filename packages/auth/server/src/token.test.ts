@@ -1,3 +1,4 @@
+import { createRandom } from "@sebastianahlman/random";
 import {
   exportJWK,
   generateKeyPair,
@@ -40,7 +41,8 @@ describe("jwt + pkce", () => {
   });
 
   it("binds authorization codes to pkce challenges", async () => {
-    const { verifier, challenge } = await createPkcePair();
+    const ctx = { random: createRandom({ seed: "token-pkce" }) };
+    const { verifier, challenge } = await createPkcePair(ctx);
     expect(await sha256Base64Url(verifier)).toBe(challenge);
     expect(await sha256Base64Url("tampered")).not.toBe(challenge);
   });

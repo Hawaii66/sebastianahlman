@@ -196,6 +196,9 @@ importers:
       '@sebastianahlman/logger':
         specifier: workspace:*
         version: link:../../../packages/logger
+      '@sebastianahlman/random':
+        specifier: workspace:*
+        version: link:../../../packages/random
       hono:
         specifier: 4.11.7
         version: 4.11.7
@@ -414,6 +417,9 @@ importers:
       '@sebastianahlman/logger':
         specifier: workspace:*
         version: link:../../logger
+      '@sebastianahlman/random':
+        specifier: workspace:*
+        version: link:../../random
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@cloudflare/workers-types@5.20261202.1)
@@ -483,6 +489,22 @@ importers:
       typescript:
         specifier: 6.0.3
         version: 6.0.3
+
+  packages/random:
+    dependencies:
+      '@sebastianahlman/ctx':
+        specifier: workspace:*
+        version: link:../ctx
+    devDependencies:
+      '@sebastianahlman/config':
+        specifier: workspace:*
+        version: link:../config
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 4.1.12
+        version: 4.1.12(@types/node@18.19.130)(vite@8.4.1(@types/node@18.19.130)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/spotify/db:
     dependencies:

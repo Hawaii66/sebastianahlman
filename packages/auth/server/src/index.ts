@@ -9,12 +9,13 @@ export {
   requireClient,
   updateClient,
 } from "./clients";
+export { createPkcePair, sha256Base64Url } from "./crypto";
 export {
-  createPkcePair,
-  randomId,
-  randomToken,
-  sha256Base64Url,
-} from "./crypto";
+  consumeOauthState,
+  createGithubClient,
+  exchangeGithubCode,
+  startGithubLogin,
+} from "./github";
 export { ensureActiveSigningKey, getJwks, revokeSigningKey } from "./keys";
 export {
   createSession,
@@ -28,8 +29,10 @@ export {
   type AuthenticatedAuthServerContext,
   type AuthServerContext,
   type AuthServerEnv,
+  type GithubClient,
   type IAuthDatabase,
   type IAuthEnv,
+  type IGithub,
   type INow,
 } from "./types";
 export {

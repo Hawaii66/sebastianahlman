@@ -1,17 +1,17 @@
 import { sessions } from "@sebastianahlman/auth-db";
 import type { Context } from "@sebastianahlman/ctx";
+import type { IRandom } from "@sebastianahlman/random";
 import { and, eq, gt } from "drizzle-orm";
-import { randomId } from "./crypto";
 import type { IAuthDatabase, IAuthEnv, INow } from "./types";
 import { AuthError } from "./types";
 
 export async function createSession(
-  ctx: Context<[IAuthDatabase, IAuthEnv, INow]>,
+  ctx: Context<[IAuthDatabase, IAuthEnv, INow, IRandom]>,
   userId: string,
 ) {
   const now = ctx.now();
   const expiresAt = new Date(now.getTime() + ctx.env.sessionTtlSeconds * 1000);
-  const id = randomId();
+  const id = ctx.random.id();
   await ctx.db.insert(sessions).values({
     id,
     userId,
