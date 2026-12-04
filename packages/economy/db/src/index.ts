@@ -1,2 +1,2 @@
 export { createDb, type EconomyDb } from "./client";
-export { auditLog, transactions } from "./schema";
+export {  } from "./schema";
