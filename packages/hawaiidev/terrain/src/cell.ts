@@ -1,5 +1,5 @@
 import { IsInside, PositionToIndex } from "./terrain";
-import type { Terrain, Position, Cell } from "./types";
+import type { Terrain, Position, Cell, HeightBand } from "./types";
 
 export function GetCell(terrain: Terrain, position: Position): Cell | undefined {
     if (!IsInside(terrain, position)) {
@@ -9,10 +9,13 @@ export function GetCell(terrain: Terrain, position: Position): Cell | undefined 
     return terrain.cells[index];
 }
 
-export function CreateCell(position:Position, height:number, color:string):Cell{
+export function CreateCell(position:Position, color:string, heightBand:HeightBand):Cell{
+    const height = heightBand.baseHeight + (Math.random() * heightBand.heightVariation);
+
     return {
         position,
         height,
-        color
+        color,
+        heightBand
     }
 }

@@ -1,9 +1,23 @@
+---
+import TerrainScene from "../components/TerrainScene";
+---
+
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>hawaiidev</title>
+    <style is:global>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #111111;
+      }
+    </style>
   </head>
   <body>
-    <p>hawaiidev</p>
+    <TerrainScene client:only="react" />
   </body>
 </html>

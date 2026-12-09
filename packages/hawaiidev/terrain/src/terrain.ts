@@ -37,7 +37,7 @@ function CreateCells(heightMap: number[][], options: TerrainOptions): Cell[] {
             const band = GetHeightBand(height, options.height.bands);
             const color = band.colors[Math.floor(Math.random() * band.colors.length)];
             const position: Position = { x, y };
-            const cell: Cell = CreateCell(position, height, color);
+            const cell: Cell = CreateCell(position, color, band);
             cells.push(cell);
         }
     }
@@ -60,7 +60,7 @@ function GenerateHeightMap(noise: SampleNoise, options: TerrainOptions): number[
 
 function GetHeightBand(height: number, bands: HeightBand[]): HeightBand {
     for (const band of bands) {
-        if (height <= band.height) {
+        if (height <= band.noiseHeight) {
             return band;
         }
     }

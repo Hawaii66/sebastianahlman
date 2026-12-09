@@ -8,9 +8,14 @@ export type Position = {
     y: number
 }
 
-export type HeightBand = {
-    height: number,
-    colors: string[]
+export type Height = {
+    baseHeight: number
+    heightVariation: number
+}
+
+export type HeightBand = Height &{
+    noiseHeight: number,
+    colors: string[],
 }
 
 export type HeightOptions = {
@@ -36,7 +41,8 @@ export type TerrainOptionsWithDefaults = (seed:string) => TerrainOptions
 export type Cell = {
     color: string,
     height: number,
-    position: Position
+    position: Position,
+    heightBand:HeightBand
 }
 
 export type Terrain = {
