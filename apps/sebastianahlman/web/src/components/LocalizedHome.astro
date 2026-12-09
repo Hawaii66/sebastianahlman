@@ -1,0 +1,12 @@
+---
+import { content, type Locale } from "../data/site";
+import Base from "../layouts/Base.astro";
+import HomePage from "./HomePage.astro";
+
+const lang: Locale = Astro.currentLocale === "sv" ? "sv" : "en";
+const page = content[lang];
+---
+
+<Base title={page.name} description={page.description} showLanguageSwitch>
+  <HomePage page={page} />
+</Base>

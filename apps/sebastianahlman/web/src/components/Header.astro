@@ -1,0 +1,32 @@
+---
+import type { SiteContent } from "../data/site";
+
+interface Props {
+  page: SiteContent;
+  homeHref: string;
+  languageSwitch?: { href: string; label: string; hreflang: string };
+}
+
+const { page, homeHref, languageSwitch } = Astro.props;
+---
+
+<header class="site-header">
+  <div class="header-inner">
+    <a class="wordmark" href={homeHref}>{page.name}</a>
+    <p class="header-intro">{page.intro}</p>
+    <nav class="header-nav" aria-label={page.navLabel}>
+      <a href={`mailto:${page.email}`}>{page.email}</a>
+      <a href="/cv.pdf" download aria-label={page.cvDownloadLabel}>
+        {page.cvLabel}
+      </a>
+      <a href={page.hawaiidev}>{page.hawaiidevLabel}</a>
+      {
+        languageSwitch && (
+          <a class="lang-toggle" href={languageSwitch.href} hreflang={languageSwitch.hreflang}>
+            {languageSwitch.label}
+          </a>
+        )
+      }
+    </nav>
+  </div>
+</header>

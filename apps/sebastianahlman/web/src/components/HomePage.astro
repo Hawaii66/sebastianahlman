@@ -1,0 +1,136 @@
+---
+import type { SiteContent } from "../data/site";
+import BuildOrbit from "./BuildOrbit.tsx";
+import Experience from "./Experience.astro";
+import Feature from "./Feature.astro";
+
+interface Props {
+  page: SiteContent;
+}
+
+const { page } = Astro.props;
+---
+
+<section class="hero" aria-labelledby="hero-name">
+  <div class="hero-layout">
+    <div class="hero-copy">
+      <div class="hero-name-row">
+        <h1 id="hero-name" class="hero-name">{page.name}</h1>
+      </div>
+      <hr class="hero-divider" />
+      <div>
+        <p class="hero-program">{page.hero}</p>
+        <p class="hero-role">{page.role}</p>
+      </div>
+      <div class="actions">
+        <a class="button primary" href="/cv">{page.cvLabel}</a>
+        <a class="button secondary" href="#contact">{page.contactLabel}</a>
+        <a class="button secondary" href={page.hawaiidev}>{page.devWorkLabel}</a>
+      </div>
+    </div>
+    <BuildOrbit
+      client:load
+      portrait="/portrait.png"
+      portraitAlt={page.portraitAlt}
+      projects={page.orbit.map((project) => ({
+        name: project.name,
+        href: project.href,
+        image: project.image,
+      }))}
+    />
+  </div>
+</section>
+
+<section id="now" aria-labelledby="now-heading">
+  <h2 id="now-heading">{page.headings.now}</h2>
+  <ul class="feature-grid">
+    {
+      page.now.map((feature) => (
+        <li>
+          <Feature
+            title={feature.title}
+            line={feature.line}
+            image={feature.image}
+            imageAlt={feature.imageAlt}
+            mark={feature.mark}
+            href={feature.href}
+          />
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<section id="experience" aria-labelledby="experience-heading">
+  <h2 id="experience-heading">{page.headings.experience}</h2>
+  <div class="columns">
+    <Experience
+      heading={page.headings.technical}
+      roles={page.experience.technical}
+    />
+    <Experience heading={page.headings.other} roles={page.experience.other} />
+  </div>
+</section>
+
+<section id="projects" aria-labelledby="projects-heading">
+  <h2 id="projects-heading">{page.headings.projects}</h2>
+  <ul class="projects">
+    {
+      page.projects.map((project) => (
+        <li>
+          <a class="project" href={project.href} rel="noreferrer">
+            <strong>{project.name}</strong>
+            <span>{project.line}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+  <p class="more">
+    <a href={page.projectsIndex} rel="noreferrer">{page.allProjectsLabel}</a>
+  </p>
+</section>
+
+<section id="skills" aria-labelledby="skills-heading">
+  <h2 id="skills-heading">{page.headings.skills}</h2>
+  <p class="skills">{page.skills}</p>
+</section>
+
+<section id="education" aria-labelledby="education-heading">
+  <h2 id="education-heading">{page.headings.education}</h2>
+  <ul class="facts">
+    {
+      page.education.map((item) => (
+        <li>
+          <strong>{item.place}</strong>
+          <span> — {item.detail}</span>
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<section id="looking" aria-labelledby="looking-heading">
+  <h2 id="looking-heading">{page.headings.looking}</h2>
+  <p class="line">{page.lookingFor}</p>
+</section>
+
+<section id="outside" aria-labelledby="outside-heading">
+  <h2 id="outside-heading">{page.headings.outside}</h2>
+  <p class="line">{page.outside}</p>
+</section>
+
+<section id="certificates" aria-labelledby="certificates-heading">
+  <h2 id="certificates-heading">{page.headings.certificates}</h2>
+  <ul class="plain-list">
+    {page.certificates.map((item) => <li>{item}</li>)}
+  </ul>
+</section>
+
+<section id="contact" aria-labelledby="contact-heading">
+  <h2 id="contact-heading">{page.headings.contact}</h2>
+  <ul class="plain-list">
+    <li><a href={`mailto:${page.email}`}>{page.email}</a></li>
+    <li><a href={page.github} rel="noreferrer">{page.githubLabel}</a></li>
+  </ul>
+</section>
