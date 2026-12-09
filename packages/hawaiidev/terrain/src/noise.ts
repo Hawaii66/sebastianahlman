@@ -1,6 +1,6 @@
-import type { Position, SampleNoise, TerrainOptions } from "./types";
 import alea from "alea";
 import { createNoise2D, type NoiseFunction2D } from "simplex-noise";
+import type { NoiseOptions, Position, SampleNoise, Size } from "./types";
 
 function EdgeNoise(noise: NoiseFunction2D, position: Position): number {
   const coast = noise(position.x / 64, position.y / 64);
@@ -23,38 +23,47 @@ function IslandFalloff(squareDistance: number, edgeNoise: number): number {
   return 1 - smooth;
 }
 
-function Noise(noise:NoiseFunction2D,position:Position,config:TerrainOptions):number{
-    let amplitude = 1;
-    let frequency = 1;
-    let noiseHeight = 0;
-    let maxAmplitude = 0;
+function Fbm(
+  noise: NoiseFunction2D,
+  position: Position,
+  options: NoiseOptions,
+): number {
+  let amplitude = 1;
+  let frequency = 1;
+  let noiseHeight = 0;
+  let maxAmplitude = 0;
 
-    for (let i = 0; i < config.noise.octaves; i++) {
-        const sampleX = position.x / config.noise.scale * frequency;
-        const sampleY = position.y / config.noise.scale * frequency;
+  for (let i = 0; i < options.octaves; i++) {
+    const sampleX = (position.x / options.scale) * frequency;
+    const sampleY = (position.y / options.scale) * frequency;
 
-        const perlinValue = noise(sampleX, sampleY);
-        noiseHeight += perlinValue * amplitude;
-        maxAmplitude += amplitude;
-        amplitude *= config.noise.persistence;
-        frequency *= config.noise.lacunarity;
-    }
-    
-    const normalizedHeight = (noiseHeight / maxAmplitude);
+    const perlinValue = noise(sampleX, sampleY);
+    noiseHeight += perlinValue * amplitude;
+    maxAmplitude += amplitude;
+    amplitude *= options.persistence;
+    frequency *= options.lacunarity;
+  }
 
-    const halfWidth = (config.size.width - 1) / 2;
-    const halfHeight = (config.size.height - 1) / 2;
-    const nx = halfWidth > 0 ? (position.x - halfWidth) / halfWidth : 0;
-    const ny = halfHeight > 0 ? (position.y - halfHeight) / halfHeight : 0;
-    const squareDistance = Math.max(Math.abs(nx), Math.abs(ny));
-    const islandFallof = IslandFalloff(squareDistance, EdgeNoise(noise, position));
-
-    return normalizedHeight * islandFallof + (islandFallof - 1);
+  return noiseHeight / maxAmplitude;
 }
 
-export function CreateNoise(config:TerrainOptions):SampleNoise {
-    const prn = alea(config.seed);
-    const noise = createNoise2D(prn);
+function Mask(noise: NoiseFunction2D, position: Position, size: Size): number {
+  const halfWidth = (size.width - 1) / 2;
+  const halfHeight = (size.height - 1) / 2;
+  const nx = halfWidth > 0 ? (position.x - halfWidth) / halfWidth : 0;
+  const ny = halfHeight > 0 ? (position.y - halfHeight) / halfHeight : 0;
+  const squareDistance = Math.max(Math.abs(nx), Math.abs(ny));
+  return IslandFalloff(squareDistance, EdgeNoise(noise, position));
+}
 
-    return (position) => Noise(noise, position, config);
+export function CreateNoise(seed: string, options: NoiseOptions): SampleNoise {
+  const prn = alea(seed);
+  const noise = createNoise2D(prn);
+  return (position) => Fbm(noise, position, options);
+}
+
+export function CreateIslandMask(seed: string, size: Size): SampleNoise {
+  const prn = alea(`${seed}:island`);
+  const noise = createNoise2D(prn);
+  return (position) => Mask(noise, position, size);
 }
