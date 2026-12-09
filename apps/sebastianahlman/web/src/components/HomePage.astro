@@ -1,6 +1,8 @@
 ---
 import type { SiteContent } from "../data/site";
+import BuildOrbit from "./BuildOrbit.tsx";
 import Experience from "./Experience.astro";
+import Feature from "./Feature.astro";
 
 interface Props {
   page: SiteContent;
@@ -9,34 +11,53 @@ interface Props {
 const { page } = Astro.props;
 ---
 
-<section class="hero" aria-labelledby="hero-heading">
-  <img
-    src="/portrait.png"
-    width="460"
-    height="460"
-    alt={page.portraitAlt}
-  />
-  <div>
-    <h1 id="hero-heading">{page.hero}</h1>
-    <div class="actions">
-      <a class="button primary" href="/cv">{page.cvLabel}</a>
-      <a class="button secondary" href="#contact">{page.contactLabel}</a>
-      <a class="button secondary" href={page.hawaiidev}>{page.devWorkLabel}</a>
+<section class="hero" aria-labelledby="hero-name">
+  <div class="hero-layout">
+    <div class="hero-copy">
+      <div class="hero-name-row">
+        <h1 id="hero-name" class="hero-name">{page.name}</h1>
+      </div>
+      <hr class="hero-divider" />
+      <div>
+        <p class="hero-program">{page.hero}</p>
+        <p class="hero-role">{page.role}</p>
+      </div>
+      <div class="actions">
+        <a class="button primary" href="/cv">{page.cvLabel}</a>
+        <a class="button secondary" href="#contact">{page.contactLabel}</a>
+        <a class="button secondary" href={page.hawaiidev}>{page.devWorkLabel}</a>
+      </div>
     </div>
-  </div>
-</section>
-
-<section id="about" aria-labelledby="about-heading">
-  <h2 id="about-heading">{page.headings.about}</h2>
-  <div class="prose">
-    {page.about.map((paragraph) => <p>{paragraph}</p>)}
+    <BuildOrbit
+      client:load
+      portrait="/portrait.png"
+      portraitAlt={page.portraitAlt}
+      projects={page.orbit.map((project) => ({
+        name: project.name,
+        href: project.href,
+        image: project.image,
+      }))}
+    />
   </div>
 </section>
 
 <section id="now" aria-labelledby="now-heading">
   <h2 id="now-heading">{page.headings.now}</h2>
-  <ul class="plain-list">
-    {page.now.map((item) => <li>{item}</li>)}
+  <ul class="feature-grid">
+    {
+      page.now.map((feature) => (
+        <li>
+          <Feature
+            title={feature.title}
+            line={feature.line}
+            image={feature.image}
+            imageAlt={feature.imageAlt}
+            mark={feature.mark}
+            href={feature.href}
+          />
+        </li>
+      ))
+    }
   </ul>
 </section>
 
