@@ -36,12 +36,20 @@ export type WaterOptions = {
   noise: NoiseOptions;
 };
 
+export type IslandOptions = {
+  start: number;
+  variation: number;
+  min: number;
+  max: number;
+};
+
 export type TerrainOptions = {
   size: Size;
   seed: string;
   noise: NoiseOptions;
   biomeNoise: NoiseOptions;
   water: WaterOptions;
+  island: IslandOptions;
   biomes: Biome[];
 };
 

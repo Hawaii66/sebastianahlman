@@ -1,6 +1,12 @@
 import alea from "alea";
 import { createNoise2D, type NoiseFunction2D } from "simplex-noise";
-import type { NoiseOptions, Position, SampleNoise, Size } from "./types";
+import type {
+  IslandOptions,
+  NoiseOptions,
+  Position,
+  SampleNoise,
+  Size,
+} from "./types";
 
 function EdgeNoise(noise: NoiseFunction2D, position: Position): number {
   const coast = noise(position.x / 64, position.y / 64);
@@ -8,12 +14,19 @@ function EdgeNoise(noise: NoiseFunction2D, position: Position): number {
   return coast * 0.7 + detail * 0.3;
 }
 
-function IslandFalloff(squareDistance: number, edgeNoise: number): number {
+function IslandFalloff(
+  squareDistance: number,
+  edgeNoise: number,
+  island: IslandOptions,
+): number {
   if (squareDistance >= 1) {
     return 0;
   }
 
-  const edgeStart = Math.min(0.97, Math.max(0.72, 0.92 + edgeNoise * 0.16));
+  const edgeStart = Math.min(
+    island.max,
+    Math.max(island.min, island.start + edgeNoise * island.variation),
+  );
   if (squareDistance <= edgeStart) {
     return 1;
   }
@@ -47,13 +60,18 @@ function Fbm(
   return noiseHeight / maxAmplitude;
 }
 
-function Mask(noise: NoiseFunction2D, position: Position, size: Size): number {
+function Mask(
+  noise: NoiseFunction2D,
+  position: Position,
+  size: Size,
+  island: IslandOptions,
+): number {
   const halfWidth = (size.width - 1) / 2;
   const halfHeight = (size.height - 1) / 2;
   const nx = halfWidth > 0 ? (position.x - halfWidth) / halfWidth : 0;
   const ny = halfHeight > 0 ? (position.y - halfHeight) / halfHeight : 0;
   const squareDistance = Math.max(Math.abs(nx), Math.abs(ny));
-  return IslandFalloff(squareDistance, EdgeNoise(noise, position));
+  return IslandFalloff(squareDistance, EdgeNoise(noise, position), island);
 }
 
 export function CreateNoise(seed: string, options: NoiseOptions): SampleNoise {
@@ -62,8 +80,12 @@ export function CreateNoise(seed: string, options: NoiseOptions): SampleNoise {
   return (position) => Fbm(noise, position, options);
 }
 
-export function CreateIslandMask(seed: string, size: Size): SampleNoise {
+export function CreateIslandMask(
+  seed: string,
+  size: Size,
+  island: IslandOptions,
+): SampleNoise {
   const prn = alea(`${seed}:island`);
   const noise = createNoise2D(prn);
-  return (position) => Mask(noise, position, size);
+  return (position) => Mask(noise, position, size, island);
 }

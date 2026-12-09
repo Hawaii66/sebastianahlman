@@ -40,7 +40,7 @@ export function GenerateTerrain(options: TerrainOptions): Terrain {
   );
   const moisture = CreateNoise(`${options.seed}:moisture`, options.biomeNoise);
   const water = CreateNoise(`${options.seed}:water`, options.water.noise);
-  const island = CreateIslandMask(options.seed, options.size);
+  const island = CreateIslandMask(options.seed, options.size, options.island);
   const cells = CreateCells(
     elevation,
     temperature,
