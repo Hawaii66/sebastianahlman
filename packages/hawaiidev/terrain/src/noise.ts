@@ -2,22 +2,23 @@ import type { Position, SampleNoise, TerrainOptions } from "./types";
 import alea from "alea";
 import { createNoise2D, type NoiseFunction2D } from "simplex-noise";
 
-function IslandFalloff(x: number, z: number, size: number): number {
-  if (!(size > 0)) {
+function EdgeNoise(noise: NoiseFunction2D, position: Position): number {
+  const coast = noise(position.x / 64, position.y / 64);
+  const detail = noise(position.x / 28 + 50, position.y / 28 + 50);
+  return coast * 0.7 + detail * 0.3;
+}
+
+function IslandFalloff(squareDistance: number, edgeNoise: number): number {
+  if (squareDistance >= 1) {
     return 0;
   }
 
-  const distance = Math.hypot(x, z) / size;
-  if (distance >= 1) {
-    return 0;
-  }
-
-  const edgeStart = 0.9;
-  if (distance <= edgeStart) {
+  const edgeStart = Math.min(0.97, Math.max(0.72, 0.92 + edgeNoise * 0.16));
+  if (squareDistance <= edgeStart) {
     return 1;
   }
 
-  const t = (distance - edgeStart) / (1 - edgeStart);
+  const t = (squareDistance - edgeStart) / (1 - edgeStart);
   const smooth = t * t * (3 - 2 * t);
   return 1 - smooth;
 }
@@ -41,14 +42,12 @@ function Noise(noise:NoiseFunction2D,position:Position,config:TerrainOptions):nu
     
     const normalizedHeight = (noiseHeight / maxAmplitude);
 
-    const centerX = (config.size.width - 1) / 2;
-    const centerY = (config.size.height - 1) / 2;
-    const radius = Math.min(config.size.width, config.size.height) / 2;
-    const islandFallof = IslandFalloff(
-        position.x - centerX,
-        position.y - centerY,
-        radius,
-    );
+    const halfWidth = (config.size.width - 1) / 2;
+    const halfHeight = (config.size.height - 1) / 2;
+    const nx = halfWidth > 0 ? (position.x - halfWidth) / halfWidth : 0;
+    const ny = halfHeight > 0 ? (position.y - halfHeight) / halfHeight : 0;
+    const squareDistance = Math.max(Math.abs(nx), Math.abs(ny));
+    const islandFallof = IslandFalloff(squareDistance, EdgeNoise(noise, position));
 
     return normalizedHeight * islandFallof + (islandFallof - 1);
 }
