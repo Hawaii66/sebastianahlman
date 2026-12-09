@@ -1,0 +1,706 @@
+import {
+  AdvanceScript,
+  CreateScript,
+  type CyclePhase,
+  type CycleScript,
+  ModulateSteering,
+  ScriptAlign,
+} from "./cycle";
+import type {
+  Boid,
+  BoidsOptions,
+  CycleConfig,
+  Flock,
+  Rule,
+  Size,
+  SteeringConfig,
+  Vec3,
+} from "./types";
+import { AddScaled, Length, SetLength } from "./vec";
+
+const MaxStep = 0.05;
+const GroundClearance = 1;
+const VerticalWeight = 4;
+const LiftHeight = 10;
+const LiftForce = 0.55;
+const KeySpan = 100003;
+const KeyOffset = 50000;
+
+type Grid = {
+  cellSize: number;
+  buckets: Map<number, number[]>;
+  used: number[];
+  active: boolean;
+};
+
+type Scratch = {
+  grid: Grid;
+  separation: Vec3;
+  alignment: Vec3;
+  cohesion: Vec3;
+  desired: Vec3;
+  sepCount: number;
+  alignCount: number;
+  cohCount: number;
+  sepRadiusSq: number;
+  alignRadiusSq: number;
+  cohRadiusSq: number;
+  index: number;
+  accelerations: Vec3[];
+};
+
+const scratches = new WeakMap<Flock, Scratch>();
+const scripts = new WeakMap<Flock, CycleScript>();
+
+export function FlockPhase(flock: Flock): CyclePhase {
+  return scripts.get(flock)?.phase ?? "align";
+}
+
+export function FlockAlign(flock: Flock): number | null {
+  const script = scripts.get(flock);
+  if (!script || !flock.cycle) {
+    return null;
+  }
+  return ScriptAlign(script);
+}
+
+function Finite(value: number, fallback: number): number {
+  return Number.isFinite(value) ? value : fallback;
+}
+
+function SanitizeSize(size: Size): Size {
+  return {
+    width: Math.max(1, Finite(size.width, 1)),
+    height: Math.max(1, Finite(size.height, 1)),
+    depth: Math.max(1, Finite(size.depth, 1)),
+  };
+}
+
+function SanitizeRule(rule: Rule): Rule {
+  return {
+    weight: Finite(rule.weight, 0),
+    radius: Math.max(0, Finite(rule.radius, 0)),
+  };
+}
+
+function SanitizeSteering(steering: SteeringConfig): SteeringConfig {
+  const maxSpeed = Math.max(0.01, Finite(steering.maxSpeed, 0.01));
+  return {
+    separation: SanitizeRule(steering.separation),
+    alignment: SanitizeRule(steering.alignment),
+    cohesion: SanitizeRule(steering.cohesion),
+    bounds: {
+      weight: Finite(steering.bounds.weight, 0),
+      margin: Math.max(0, Finite(steering.bounds.margin, 0)),
+    },
+    level: Math.max(0, Finite(steering.level, 0)),
+    maxSpeed,
+    maxForce: Math.max(0, Finite(steering.maxForce, 0)),
+    minSpeed: Math.min(maxSpeed, Math.max(0, Finite(steering.minSpeed, 0))),
+  };
+}
+
+function HashSeed(seed: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function Mulberry32(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = Math.imul(state ^ (state >>> 15), 1 | state);
+    value ^= value + Math.imul(value ^ (value >>> 7), 61 | value);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function CreateRandom(seed: string | undefined): () => number {
+  if (seed === undefined) {
+    return Math.random;
+  }
+  return Mulberry32(HashSeed(seed));
+}
+
+function Spawn(random: () => number, size: Size, margin: number): Vec3 {
+  const insetX = Math.min(Math.max(0, margin), size.width / 2);
+  const insetY = Math.min(Math.max(0, margin), size.height / 2);
+  const insetZ = Math.min(Math.max(0, margin), size.depth / 2);
+  return {
+    x: insetX + random() * (size.width - insetX * 2),
+    y: insetY + random() * (size.height - insetY * 2),
+    z: insetZ + random() * (size.depth - insetZ * 2),
+  };
+}
+
+function SpawnVelocity(
+  random: () => number,
+  minSpeed: number,
+  maxSpeed: number,
+  level: number,
+): Vec3 {
+  const theta = random() * Math.PI * 2;
+  const flat = Math.min(1, Math.max(0, level) / 2);
+  const poleLimit = 1 - 0.82 * flat;
+  const pole = (random() * 2 - 1) * poleLimit;
+  const ring = Math.sqrt(Math.max(0, 1 - pole * pole));
+  const speed = minSpeed + random() * (maxSpeed - minSpeed);
+  return {
+    x: Math.cos(theta) * ring * speed,
+    y: pole * speed,
+    z: Math.sin(theta) * ring * speed,
+  };
+}
+
+function CreateGrid(): Grid {
+  return {
+    cellSize: 1,
+    buckets: new Map(),
+    used: [],
+    active: false,
+  };
+}
+
+function ScratchFor(flock: Flock): Scratch {
+  let scratch = scratches.get(flock);
+  if (!scratch) {
+    scratch = {
+      grid: CreateGrid(),
+      separation: { x: 0, y: 0, z: 0 },
+      alignment: { x: 0, y: 0, z: 0 },
+      cohesion: { x: 0, y: 0, z: 0 },
+      desired: { x: 0, y: 0, z: 0 },
+      sepCount: 0,
+      alignCount: 0,
+      cohCount: 0,
+      sepRadiusSq: 0,
+      alignRadiusSq: 0,
+      cohRadiusSq: 0,
+      index: 0,
+      accelerations: [],
+    };
+    scratches.set(flock, scratch);
+  }
+  return scratch;
+}
+
+function CellKey(ix: number, iy: number, iz: number): number {
+  return (
+    ((ix + KeyOffset) * KeySpan + (iy + KeyOffset)) * KeySpan + (iz + KeyOffset)
+  );
+}
+
+function Rebuild(grid: Grid, boids: Boid[], cellSize: number, size: Size) {
+  for (let i = 0; i < grid.used.length; i++) {
+    const bucket = grid.buckets.get(grid.used[i] ?? 0);
+    if (bucket) {
+      bucket.length = 0;
+    }
+  }
+  grid.used.length = 0;
+  grid.cellSize = cellSize;
+  const maxIndex =
+    Math.floor(Math.max(size.width, size.height, size.depth) / cellSize) + 1;
+  grid.active = cellSize > 0 && maxIndex < KeyOffset;
+  if (!grid.active) {
+    return;
+  }
+
+  for (let i = 0; i < boids.length; i++) {
+    const position = boids[i]?.position;
+    if (!position) {
+      continue;
+    }
+    const key = CellKey(
+      Math.floor(position.x / cellSize),
+      Math.floor(position.y / cellSize),
+      Math.floor(position.z / cellSize),
+    );
+    let bucket = grid.buckets.get(key);
+    if (!bucket) {
+      bucket = [];
+      grid.buckets.set(key, bucket);
+    }
+    if (bucket.length === 0) {
+      grid.used.push(key);
+    }
+    bucket.push(i);
+  }
+}
+
+function ForNeighbors(flock: Flock, scratch: Scratch) {
+  const { grid } = scratch;
+  const { boids } = flock;
+  const index = scratch.index;
+  if (!grid.active) {
+    for (let other = 0; other < boids.length; other++) {
+      if (other !== index) {
+        Consider(flock, scratch, other);
+      }
+    }
+    return;
+  }
+
+  const position = boids[index]?.position;
+  if (!position) {
+    return;
+  }
+  const cx = Math.floor(position.x / grid.cellSize);
+  const cy = Math.floor(position.y / grid.cellSize);
+  const cz = Math.floor(position.z / grid.cellSize);
+  for (let ix = cx - 1; ix <= cx + 1; ix++) {
+    for (let iy = cy - 1; iy <= cy + 1; iy++) {
+      for (let iz = cz - 1; iz <= cz + 1; iz++) {
+        const bucket = grid.buckets.get(CellKey(ix, iy, iz));
+        if (!bucket) {
+          continue;
+        }
+        for (let n = 0; n < bucket.length; n++) {
+          const other = bucket[n];
+          if (other !== undefined && other !== index) {
+            Consider(flock, scratch, other);
+          }
+        }
+      }
+    }
+  }
+}
+
+function Contribute(
+  accel: Vec3,
+  direction: Vec3,
+  velocity: Vec3,
+  weight: number,
+  maxSpeed: number,
+  maxForce: number,
+) {
+  if (weight === 0) {
+    return;
+  }
+  const mag = Math.hypot(direction.x, direction.y, direction.z);
+  if (mag < 1e-8) {
+    return;
+  }
+  const scale = maxSpeed / mag;
+  let steerX = direction.x * scale - velocity.x;
+  let steerY = direction.y * scale - velocity.y;
+  let steerZ = direction.z * scale - velocity.z;
+  const steerMag = Math.hypot(steerX, steerY, steerZ);
+  if (steerMag > maxForce && steerMag > 0) {
+    const limit = maxForce / steerMag;
+    steerX *= limit;
+    steerY *= limit;
+    steerZ *= limit;
+  }
+  accel.x += steerX * weight;
+  accel.y += steerY * weight;
+  accel.z += steerZ * weight;
+}
+
+function Acceleration(scratch: Scratch, index: number): Vec3 {
+  let accel = scratch.accelerations[index];
+  if (!accel) {
+    accel = { x: 0, y: 0, z: 0 };
+    scratch.accelerations[index] = accel;
+  }
+  accel.x = 0;
+  accel.y = 0;
+  accel.z = 0;
+  return accel;
+}
+
+function ResetNeighbors(scratch: Scratch) {
+  scratch.separation.x = 0;
+  scratch.separation.y = 0;
+  scratch.separation.z = 0;
+  scratch.alignment.x = 0;
+  scratch.alignment.y = 0;
+  scratch.alignment.z = 0;
+  scratch.cohesion.x = 0;
+  scratch.cohesion.y = 0;
+  scratch.cohesion.z = 0;
+  scratch.sepCount = 0;
+  scratch.alignCount = 0;
+  scratch.cohCount = 0;
+}
+
+function Consider(flock: Flock, scratch: Scratch, other: number) {
+  const self = flock.boids[scratch.index]?.position;
+  const neighbor = flock.boids[other];
+  if (!self || !neighbor) {
+    return;
+  }
+  const dx = self.x - neighbor.position.x;
+  const dy = self.y - neighbor.position.y;
+  const dz = self.z - neighbor.position.z;
+  const distSq = dx * dx + dy * dy + dz * dz;
+
+  if (scratch.sepRadiusSq > 0 && distSq <= scratch.sepRadiusSq) {
+    if (distSq === 0) {
+      scratch.separation.x += 1;
+    } else {
+      const inv = 1 / distSq;
+      scratch.separation.x += dx * inv;
+      scratch.separation.y += dy * inv;
+      scratch.separation.z += dz * inv;
+    }
+    scratch.sepCount += 1;
+  }
+  if (scratch.alignRadiusSq > 0 && distSq <= scratch.alignRadiusSq) {
+    scratch.alignment.x += neighbor.velocity.x;
+    scratch.alignment.y += neighbor.velocity.y;
+    scratch.alignment.z += neighbor.velocity.z;
+    scratch.alignCount += 1;
+  }
+  if (scratch.cohRadiusSq > 0 && distSq <= scratch.cohRadiusSq) {
+    scratch.cohesion.x += neighbor.position.x;
+    scratch.cohesion.y += neighbor.position.y;
+    scratch.cohesion.z += neighbor.position.z;
+    scratch.cohCount += 1;
+  }
+}
+
+function ApplyNeighbors(
+  flock: Flock,
+  scratch: Scratch,
+  index: number,
+  accel: Vec3,
+  steering: SteeringConfig,
+) {
+  const boid = flock.boids[index];
+  if (!boid) {
+    return;
+  }
+  if (scratch.sepCount > 0) {
+    Contribute(
+      accel,
+      scratch.separation,
+      boid.velocity,
+      steering.separation.weight,
+      steering.maxSpeed,
+      steering.maxForce,
+    );
+  }
+  if (scratch.alignCount > 0) {
+    const count = scratch.alignCount;
+    scratch.alignment.x /= count;
+    scratch.alignment.y /= count;
+    scratch.alignment.z /= count;
+    Contribute(
+      accel,
+      scratch.alignment,
+      boid.velocity,
+      steering.alignment.weight,
+      steering.maxSpeed,
+      steering.maxForce,
+    );
+  }
+  if (scratch.cohCount > 0) {
+    const count = scratch.cohCount;
+    scratch.cohesion.x = scratch.cohesion.x / count - boid.position.x;
+    scratch.cohesion.y = scratch.cohesion.y / count - boid.position.y;
+    scratch.cohesion.z = scratch.cohesion.z / count - boid.position.z;
+    Contribute(
+      accel,
+      scratch.cohesion,
+      boid.velocity,
+      steering.cohesion.weight,
+      steering.maxSpeed,
+      steering.maxForce,
+    );
+  }
+}
+
+function ApplyBounds(
+  flock: Flock,
+  scratch: Scratch,
+  boid: Boid,
+  accel: Vec3,
+  steering: SteeringConfig,
+  floor: boolean,
+) {
+  const { bounds, maxSpeed, maxForce } = steering;
+  if (bounds.weight === 0 || bounds.margin <= 0) {
+    return;
+  }
+  const { position, velocity } = boid;
+  const { width, height, depth } = flock.size;
+  const desired = scratch.desired;
+  desired.x = 0;
+  desired.y = 0;
+  desired.z = 0;
+  if (position.x < bounds.margin) {
+    desired.x = maxSpeed;
+  } else if (position.x > width - bounds.margin) {
+    desired.x = -maxSpeed;
+  }
+  if (floor && position.y < bounds.margin) {
+    desired.y = maxSpeed;
+  } else if (position.y > height - bounds.margin) {
+    desired.y = -maxSpeed;
+  }
+  if (position.z < bounds.margin) {
+    desired.z = maxSpeed;
+  } else if (position.z > depth - bounds.margin) {
+    desired.z = -maxSpeed;
+  }
+  Contribute(accel, desired, velocity, bounds.weight, maxSpeed, maxForce);
+}
+
+function ApplyDescent(
+  scratch: Scratch,
+  boid: Boid,
+  accel: Vec3,
+  steering: SteeringConfig,
+) {
+  const desired = scratch.desired;
+  desired.x = boid.velocity.x * 0.35;
+  desired.y = -steering.maxSpeed;
+  desired.z = boid.velocity.z * 0.35;
+  Contribute(
+    accel,
+    desired,
+    boid.velocity,
+    VerticalWeight,
+    steering.maxSpeed,
+    steering.maxForce,
+  );
+}
+
+function ApplyLift(accel: Vec3, boid: Boid, groundY: number, maxForce: number) {
+  const risen = boid.position.y - groundY;
+  if (risen >= LiftHeight) {
+    return;
+  }
+  const fade = 1 - Math.max(0, risen) / LiftHeight;
+  accel.y += maxForce * LiftForce * fade;
+}
+
+function HasLanded(boid: Boid, groundY: number): boolean {
+  return boid.position.y <= groundY + 0.2;
+}
+
+function Park(boid: Boid, groundY: number) {
+  boid.position.y = groundY;
+  boid.velocity.x = 0;
+  boid.velocity.y = 0;
+  boid.velocity.z = 0;
+}
+
+function Settle(boid: Boid, phase: CyclePhase, groundY: number) {
+  if (phase !== "land" && phase !== "ground") {
+    return;
+  }
+  if (phase === "ground" && boid.position.y < groundY + 1.5) {
+    Park(boid, groundY);
+    return;
+  }
+  if (boid.position.y <= groundY + 0.05) {
+    Park(boid, groundY);
+  }
+}
+
+function ApplyLevel(
+  scratch: Scratch,
+  boid: Boid,
+  accel: Vec3,
+  steering: SteeringConfig,
+) {
+  if (steering.level === 0) {
+    return;
+  }
+  const { velocity } = boid;
+  const desired = scratch.desired;
+  const horizontal = Math.hypot(velocity.x, velocity.z);
+  if (horizontal < 1e-4) {
+    desired.x = 1;
+    desired.y = 0;
+    desired.z = 0;
+  } else {
+    desired.x = velocity.x;
+    desired.y = 0;
+    desired.z = velocity.z;
+  }
+  Contribute(
+    accel,
+    desired,
+    velocity,
+    steering.level,
+    steering.maxSpeed,
+    steering.maxForce,
+  );
+}
+
+function Integrate(
+  boid: Boid,
+  accel: Vec3,
+  steering: SteeringConfig,
+  dt: number,
+) {
+  AddScaled(boid.velocity, boid.velocity, accel, dt);
+  const speed = Length(boid.velocity);
+  if (speed > steering.maxSpeed) {
+    SetLength(boid.velocity, boid.velocity, steering.maxSpeed);
+  } else if (speed < steering.minSpeed) {
+    if (speed > 1e-8) {
+      SetLength(boid.velocity, boid.velocity, steering.minSpeed);
+    } else {
+      boid.velocity.x = steering.minSpeed;
+      boid.velocity.y = 0;
+      boid.velocity.z = 0;
+    }
+  }
+  AddScaled(boid.position, boid.position, boid.velocity, dt);
+}
+
+function Contain(boid: Boid, size: Size) {
+  const { position, velocity } = boid;
+  if (position.x < 0) {
+    position.x = 0;
+    velocity.x = Math.abs(velocity.x);
+  } else if (position.x > size.width) {
+    position.x = size.width;
+    velocity.x = -Math.abs(velocity.x);
+  }
+  if (position.y < 0) {
+    position.y = 0;
+    velocity.y = Math.abs(velocity.y);
+  } else if (position.y > size.height) {
+    position.y = size.height;
+    velocity.y = -Math.abs(velocity.y);
+  }
+  if (position.z < 0) {
+    position.z = 0;
+    velocity.z = Math.abs(velocity.z);
+  } else if (position.z > size.depth) {
+    position.z = size.depth;
+    velocity.z = -Math.abs(velocity.z);
+  }
+}
+
+export function CreateFlock(options: BoidsOptions): Flock {
+  const size = SanitizeSize(options.size);
+  const steering = SanitizeSteering(options.steering);
+  const count = Math.max(0, Math.floor(Finite(options.count, 0)));
+  const random = CreateRandom(options.seed);
+  const boids: Boid[] = [];
+  for (let i = 0; i < count; i++) {
+    boids.push({
+      position: Spawn(random, size, steering.bounds.margin),
+      velocity: SpawnVelocity(
+        random,
+        steering.minSpeed,
+        steering.maxSpeed,
+        steering.level,
+      ),
+    });
+  }
+  const flock: Flock = {
+    boids,
+    size,
+    steering,
+    time: 0,
+    cycle: SanitizeCycle(options.cycle),
+  };
+  if (flock.cycle) {
+    const cycleRandom =
+      options.seed === undefined
+        ? Math.random
+        : Mulberry32(HashSeed(`${options.seed}:cycle`));
+    scripts.set(flock, CreateScript(cycleRandom, flock.cycle.period));
+  }
+  return flock;
+}
+
+function SanitizeCycle(
+  cycle: CycleConfig | null | undefined,
+): CycleConfig | null {
+  if (!cycle || !Number.isFinite(cycle.period) || cycle.period <= 0) {
+    return null;
+  }
+  return { period: cycle.period };
+}
+
+export function ApplySteering(flock: Flock, steering: SteeringConfig): void {
+  flock.steering = SanitizeSteering(steering);
+}
+
+export function StepFlock(flock: Flock, dt: number): void {
+  const step = Math.min(MaxStep, Math.max(0, dt));
+  if (step === 0 || flock.boids.length === 0) {
+    return;
+  }
+
+  if (flock.cycle) {
+    flock.time += step;
+    const script = scripts.get(flock);
+    if (script) {
+      AdvanceScript(script, step, flock.cycle.period);
+    }
+  }
+  const steering = ModulateSteering(flock.steering, FlockAlign(flock));
+  const phase: CyclePhase = FlockPhase(flock);
+  const settling = phase === "land" || phase === "ground";
+  const leavingLevel = settling || phase === "takeoff";
+  const { boids, size } = flock;
+  const groundY = Math.min(GroundClearance, size.height / 2);
+  const flight = phase === "ground" ? { ...steering, minSpeed: 0 } : steering;
+  const sepRadius =
+    steering.separation.weight !== 0 ? steering.separation.radius : 0;
+  const alignRadius =
+    steering.alignment.weight !== 0 ? steering.alignment.radius : 0;
+  const cohRadius =
+    steering.cohesion.weight !== 0 ? steering.cohesion.radius : 0;
+  const radius = Math.max(sepRadius, alignRadius, cohRadius);
+  const scratch = ScratchFor(flock);
+  if (radius > 0) {
+    Rebuild(scratch.grid, boids, radius, size);
+  } else {
+    scratch.grid.active = false;
+  }
+
+  scratch.sepRadiusSq = sepRadius * sepRadius;
+  scratch.alignRadiusSq = alignRadius * alignRadius;
+  scratch.cohRadiusSq = cohRadius * cohRadius;
+
+  for (let index = 0; index < boids.length; index++) {
+    const accel = Acceleration(scratch, index);
+    if (radius > 0 && !settling) {
+      ResetNeighbors(scratch);
+      scratch.index = index;
+      ForNeighbors(flock, scratch);
+      ApplyNeighbors(flock, scratch, index, accel, steering);
+    }
+    const boid = boids[index];
+    if (boid && !(settling && HasLanded(boid, groundY))) {
+      ApplyBounds(flock, scratch, boid, accel, steering, !leavingLevel);
+      if (phase === "takeoff") {
+        ApplyLift(accel, boid, groundY, steering.maxForce);
+        ApplyLevel(scratch, boid, accel, steering);
+      } else if (settling && boid.position.y > groundY) {
+        ApplyDescent(scratch, boid, accel, steering);
+      } else if (!leavingLevel) {
+        ApplyLevel(scratch, boid, accel, steering);
+      }
+    }
+  }
+
+  for (let index = 0; index < boids.length; index++) {
+    const boid = boids[index];
+    const accel = scratch.accelerations[index];
+    if (!boid || !accel) {
+      continue;
+    }
+    if (settling && HasLanded(boid, groundY)) {
+      Park(boid, groundY);
+      continue;
+    }
+    Integrate(boid, accel, flight, step);
+    Contain(boid, size);
+    Settle(boid, phase, groundY);
+  }
+}
