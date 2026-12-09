@@ -1,27 +1,12 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  AmplitudeTerrain,
-  DesertTerrain,
   GenerateTerrain,
-  GrassTerrain,
-  LavaTerrain,
-  MountainTerrain,
   type Terrain,
-  type TerrainOptionsWithDefaults,
-  WaterTerrain,
+  TerrainConfigs,
 } from "@sebastianahlman/terrain";
 
 export const DefaultSeed = "default";
-
-export const DefaultTerrains: Record<string, TerrainOptionsWithDefaults> = {
-  grass: GrassTerrain,
-  mountain: MountainTerrain,
-  amplitude: AmplitudeTerrain,
-  water: WaterTerrain,
-  lava: LavaTerrain,
-  desert: DesertTerrain,
-};
 
 function colorToRgb(color: string): [number, number, number] {
   const hex = color.startsWith("#") ? color.slice(1) : color;
@@ -64,9 +49,9 @@ export function generateDefaultTerrains(
   mkdirSync(outputDir, { recursive: true });
   const written: string[] = [];
 
-  for (const [name, config] of Object.entries(DefaultTerrains)) {
-    const terrain = GenerateTerrain(config(seed));
-    const path = join(outputDir, `${name}.ppm`);
+  for (const { key, value } of Object.values(TerrainConfigs)) {
+    const terrain = GenerateTerrain(value(seed));
+    const path = join(outputDir, `${key}.ppm`);
     writeFileSync(path, terrainToPpm(terrain));
     written.push(path);
   }

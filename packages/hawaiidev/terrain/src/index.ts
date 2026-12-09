@@ -1,10 +1,5 @@
 export {
-  AmplitudeTerrain,
-  DesertTerrain,
-  GrassTerrain,
-  LavaTerrain,
-  MountainTerrain,
-  WaterTerrain,
+  TerrainConfigs
 } from "./config";
 export { GenerateTerrain } from "./terrain";
 export type {
