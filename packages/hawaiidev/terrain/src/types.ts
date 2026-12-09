@@ -67,4 +67,12 @@ export type Terrain = {
   size: Size;
 };
 
+export type WaterWaves = {
+  frames: Float32Array;
+  frameCount: number;
+  cellCount: number;
+  amplitude: number;
+  amplitudes: Float32Array;
+};
+
 export type SampleNoise = (position: Position) => number;

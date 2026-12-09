@@ -1,15 +1,19 @@
 import {
   ColorToRgb,
+  CreateWaterWaves,
   GenerateTerrain,
   GetCell,
   type Terrain,
   TerrainConfigs,
+  type WaterWaves,
 } from "@sebastianahlman/terrain";
 import { useEffect, useRef, useState } from "react";
 import {
   AmbientLight,
   BufferGeometry,
   DirectionalLight,
+  DoubleSide,
+  DynamicDrawUsage,
   Float32BufferAttribute,
   Mesh,
   MeshLambertMaterial,
@@ -29,6 +33,9 @@ const CameraUp = new Vector3();
 const Corner = new Vector3();
 const MinPolar = 0.18;
 const MaxPolar = Math.PI / 2 - 0.05;
+const WaveLoopMs = 24000;
+const MapEdgeDrop = 5;
+const MapEdgeColor = "#808080";
 
 type Bounds = {
   center: Vector3;
@@ -95,7 +102,26 @@ function addQuad(
   return next;
 }
 
-function terracedGeometry(terrain: Terrain): BufferGeometry {
+function neighborLevel(
+  terrain: Terrain,
+  x: number,
+  y: number,
+  amplitudes: Float32Array,
+): number {
+  const cell = GetCell(terrain, { x, y });
+  if (!cell) {
+    return 0;
+  }
+  if (cell.height !== 0) {
+    return cell.height;
+  }
+  return -(amplitudes[y * terrain.size.width + x] ?? 0);
+}
+
+function terracedGeometry(
+  terrain: Terrain,
+  amplitudes: Float32Array,
+): BufferGeometry {
   const { width, height } = terrain.size;
   const cellColors = new Float32Array(width * height * 3);
 
@@ -115,6 +141,9 @@ function terracedGeometry(terrain: Terrain): BufferGeometry {
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const level = GetCell(terrain, { x, y })?.height ?? 0;
+      if (level === 0) {
+        continue;
+      }
       const colorIndex = (y * width + x) * 3;
       const red = cellColors[colorIndex] ?? 0;
       const green = cellColors[colorIndex + 1] ?? 0;
@@ -141,7 +170,7 @@ function terracedGeometry(terrain: Terrain): BufferGeometry {
         blue,
       );
 
-      const east = GetCell(terrain, { x: x + 1, y })?.height ?? 0;
+      const east = neighborLevel(terrain, x + 1, y, amplitudes);
       if (level > east) {
         cursor = addQuad(
           positions,
@@ -165,7 +194,7 @@ function terracedGeometry(terrain: Terrain): BufferGeometry {
         );
       }
 
-      const west = GetCell(terrain, { x: x - 1, y })?.height ?? 0;
+      const west = neighborLevel(terrain, x - 1, y, amplitudes);
       if (level > west) {
         cursor = addQuad(
           positions,
@@ -189,7 +218,7 @@ function terracedGeometry(terrain: Terrain): BufferGeometry {
         );
       }
 
-      const south = GetCell(terrain, { x, y: y + 1 })?.height ?? 0;
+      const south = neighborLevel(terrain, x, y + 1, amplitudes);
       if (level > south) {
         cursor = addQuad(
           positions,
@@ -213,7 +242,7 @@ function terracedGeometry(terrain: Terrain): BufferGeometry {
         );
       }
 
-      const north = GetCell(terrain, { x, y: y - 1 })?.height ?? 0;
+      const north = neighborLevel(terrain, x, y - 1, amplitudes);
       if (level > north) {
         cursor = addQuad(
           positions,
@@ -239,6 +268,89 @@ function terracedGeometry(terrain: Terrain): BufferGeometry {
     }
   }
 
+  const [edgeRed, edgeGreen, edgeBlue] = ColorToRgb(MapEdgeColor);
+  const edgeBottom = -MapEdgeDrop;
+  cursor = addQuad(
+    positions,
+    colors,
+    cursor,
+    0,
+    edgeBottom,
+    height,
+    0,
+    0,
+    height,
+    0,
+    0,
+    0,
+    0,
+    edgeBottom,
+    0,
+    edgeRed,
+    edgeGreen,
+    edgeBlue,
+  );
+  cursor = addQuad(
+    positions,
+    colors,
+    cursor,
+    width,
+    edgeBottom,
+    0,
+    width,
+    0,
+    0,
+    width,
+    0,
+    height,
+    width,
+    edgeBottom,
+    height,
+    edgeRed,
+    edgeGreen,
+    edgeBlue,
+  );
+  cursor = addQuad(
+    positions,
+    colors,
+    cursor,
+    0,
+    edgeBottom,
+    height,
+    width,
+    edgeBottom,
+    height,
+    width,
+    0,
+    height,
+    0,
+    0,
+    height,
+    edgeRed,
+    edgeGreen,
+    edgeBlue,
+  );
+  cursor = addQuad(
+    positions,
+    colors,
+    cursor,
+    width,
+    edgeBottom,
+    0,
+    0,
+    edgeBottom,
+    0,
+    0,
+    0,
+    0,
+    width,
+    0,
+    0,
+    edgeRed,
+    edgeGreen,
+    edgeBlue,
+  );
+
   const geometry = new BufferGeometry();
   geometry.setAttribute(
     "position",
@@ -252,6 +364,293 @@ function terracedGeometry(terrain: Terrain): BufferGeometry {
   geometry.translate(-width / 2, 0, -height / 2);
   geometry.computeBoundingBox();
   return geometry;
+}
+
+type WaterCorner = {
+  x: number;
+  y: number;
+  z: number;
+  cell: number | null;
+  above?: boolean;
+};
+
+type WaterSurface = {
+  geometry: BufferGeometry;
+  positions: Float32Array;
+  attribute: Float32BufferAttribute;
+  bindingVertex: Uint32Array;
+  bindingCell: Uint32Array;
+  bindingAbove: Uint8Array;
+};
+
+type WaterPlayback = {
+  surface: WaterSurface;
+  waves: WaterWaves;
+};
+
+function waterKind(
+  terrain: Terrain,
+  x: number,
+  y: number,
+): "out" | "water" | "land" {
+  const cell = GetCell(terrain, { x, y });
+  if (!cell) {
+    return "out";
+  }
+  return cell.height === 0 ? "water" : "land";
+}
+
+function addWaterQuad(
+  positions: number[],
+  colors: number[],
+  normals: number[],
+  bindingVertex: number[],
+  bindingCell: number[],
+  bindingAbove: number[],
+  corners: readonly [WaterCorner, WaterCorner, WaterCorner, WaterCorner],
+  red: number,
+  green: number,
+  blue: number,
+  nx: number,
+  ny: number,
+  nz: number,
+) {
+  for (const cornerIndex of [0, 1, 2, 0, 2, 3]) {
+    const corner = corners[cornerIndex];
+    const vertex = positions.length / 3;
+    positions.push(corner.x, corner.y, corner.z);
+    colors.push(red, green, blue);
+    normals.push(nx, ny, nz);
+    if (corner.cell !== null) {
+      bindingVertex.push(vertex);
+      bindingCell.push(corner.cell);
+      bindingAbove.push(corner.above ? 1 : 0);
+    }
+  }
+}
+
+function createWaterSurface(terrain: Terrain): WaterSurface {
+  const { width, height } = terrain.size;
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const normals: number[] = [];
+  const bindingVertex: number[] = [];
+  const bindingCell: number[] = [];
+  const bindingAbove: number[] = [];
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const index = y * width + x;
+      const cell = terrain.cells[index];
+      if (cell?.height !== 0) {
+        continue;
+      }
+      const [red, green, blue] = ColorToRgb(cell.color);
+      addWaterQuad(
+        positions,
+        colors,
+        normals,
+        bindingVertex,
+        bindingCell,
+        bindingAbove,
+        [
+          { x, y: 0, z: y, cell: index },
+          { x, y: 0, z: y + 1, cell: index },
+          { x: x + 1, y: 0, z: y + 1, cell: index },
+          { x: x + 1, y: 0, z: y, cell: index },
+        ],
+        red,
+        green,
+        blue,
+        0,
+        1,
+        0,
+      );
+
+      const east = waterKind(terrain, x + 1, y);
+      if (east === "water") {
+        addWaterQuad(
+          positions,
+          colors,
+          normals,
+          bindingVertex,
+          bindingCell,
+          bindingAbove,
+          [
+            { x: x + 1, y: 0, z: y, cell: index },
+            { x: x + 1, y: 0, z: y, cell: index + 1 },
+            { x: x + 1, y: 0, z: y + 1, cell: index + 1 },
+            { x: x + 1, y: 0, z: y + 1, cell: index },
+          ],
+          red,
+          green,
+          blue,
+          1,
+          0,
+          0,
+        );
+      } else if (east === "out") {
+        addWaterQuad(
+          positions,
+          colors,
+          normals,
+          bindingVertex,
+          bindingCell,
+          bindingAbove,
+          [
+            { x: x + 1, y: 0, z: y, cell: null },
+            { x: x + 1, y: 0, z: y, cell: index, above: true },
+            { x: x + 1, y: 0, z: y + 1, cell: index, above: true },
+            { x: x + 1, y: 0, z: y + 1, cell: null },
+          ],
+          red,
+          green,
+          blue,
+          1,
+          0,
+          0,
+        );
+      }
+
+      const south = waterKind(terrain, x, y + 1);
+      if (south === "water") {
+        addWaterQuad(
+          positions,
+          colors,
+          normals,
+          bindingVertex,
+          bindingCell,
+          bindingAbove,
+          [
+            { x, y: 0, z: y + 1, cell: index },
+            { x: x + 1, y: 0, z: y + 1, cell: index },
+            { x: x + 1, y: 0, z: y + 1, cell: index + width },
+            { x, y: 0, z: y + 1, cell: index + width },
+          ],
+          red,
+          green,
+          blue,
+          0,
+          0,
+          1,
+        );
+      } else if (south === "out") {
+        addWaterQuad(
+          positions,
+          colors,
+          normals,
+          bindingVertex,
+          bindingCell,
+          bindingAbove,
+          [
+            { x, y: 0, z: y + 1, cell: null },
+            { x: x + 1, y: 0, z: y + 1, cell: null },
+            { x: x + 1, y: 0, z: y + 1, cell: index, above: true },
+            { x, y: 0, z: y + 1, cell: index, above: true },
+          ],
+          red,
+          green,
+          blue,
+          0,
+          0,
+          1,
+        );
+      }
+
+      if (waterKind(terrain, x - 1, y) === "out") {
+        addWaterQuad(
+          positions,
+          colors,
+          normals,
+          bindingVertex,
+          bindingCell,
+          bindingAbove,
+          [
+            { x, y: 0, z: y + 1, cell: null },
+            { x, y: 0, z: y + 1, cell: index, above: true },
+            { x, y: 0, z: y, cell: index, above: true },
+            { x, y: 0, z: y, cell: null },
+          ],
+          red,
+          green,
+          blue,
+          -1,
+          0,
+          0,
+        );
+      }
+
+      if (waterKind(terrain, x, y - 1) === "out") {
+        addWaterQuad(
+          positions,
+          colors,
+          normals,
+          bindingVertex,
+          bindingCell,
+          bindingAbove,
+          [
+            { x: x + 1, y: 0, z: y, cell: null },
+            { x, y: 0, z: y, cell: null },
+            { x, y: 0, z: y, cell: index, above: true },
+            { x: x + 1, y: 0, z: y, cell: index, above: true },
+          ],
+          red,
+          green,
+          blue,
+          0,
+          0,
+          -1,
+        );
+      }
+    }
+  }
+
+  const geometry = new BufferGeometry();
+  const attribute = new Float32BufferAttribute(positions, 3);
+  if (positions.length > 0) {
+    attribute.setUsage(DynamicDrawUsage);
+    geometry.setAttribute("position", attribute);
+    geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+    geometry.setAttribute("normal", new Float32BufferAttribute(normals, 3));
+    geometry.translate(-width / 2, 0, -height / 2);
+    geometry.computeBoundingSphere();
+  }
+
+  return {
+    geometry,
+    positions: attribute.array as Float32Array,
+    attribute,
+    bindingVertex: Uint32Array.from(bindingVertex),
+    bindingCell: Uint32Array.from(bindingCell),
+    bindingAbove: Uint8Array.from(bindingAbove),
+  };
+}
+
+function applyWater(playback: WaterPlayback, timeMs: number) {
+  const { surface, waves } = playback;
+  const count = surface.bindingVertex.length;
+  if (count === 0) {
+    return;
+  }
+
+  const cycle = (timeMs % WaveLoopMs) / WaveLoopMs;
+  const scaled = cycle * waves.frameCount;
+  const frameA = Math.floor(scaled) % waves.frameCount;
+  const blend = scaled - Math.floor(scaled);
+  const frameB = (frameA + 1) % waves.frameCount;
+  const baseA = frameA * waves.cellCount;
+  const baseB = frameB * waves.cellCount;
+  const inverse = 1 - blend;
+  const { positions, bindingVertex, bindingCell, bindingAbove } = surface;
+
+  for (let i = 0; i < count; i++) {
+    const cell = bindingCell[i];
+    const height =
+      waves.frames[baseA + cell] * inverse + waves.frames[baseB + cell] * blend;
+    positions[bindingVertex[i] * 3 + 1] =
+      bindingAbove[i] === 1 ? Math.max(0, height) : height;
+  }
+  surface.attribute.needsUpdate = true;
 }
 
 function syncDirection(azimuth: number, polar: number) {
@@ -308,6 +707,8 @@ function placeCamera(camera: PerspectiveCamera, bounds: Bounds) {
 export default function TerrainScene() {
   const mountRef = useRef<HTMLDivElement>(null);
   const meshRef = useRef<Mesh | null>(null);
+  const waterMeshRef = useRef<Mesh | null>(null);
+  const playbackRef = useRef<WaterPlayback | null>(null);
   const boundsRef = useRef<Bounds | null>(null);
   const renderRef = useRef<() => void>(() => {});
   const frameRef = useRef<(bounds: Bounds) => void>(() => {});
@@ -345,12 +746,31 @@ export default function TerrainScene() {
     const mesh = new Mesh(geometry, material);
     meshRef.current = mesh;
     scene.add(mesh);
+    const waterMaterial = new MeshLambertMaterial({
+      vertexColors: true,
+      side: DoubleSide,
+    });
+    const waterGeometry = new BufferGeometry();
+    const waterMesh = new Mesh(waterGeometry, waterMaterial);
+    waterMeshRef.current = waterMesh;
+    scene.add(waterMesh);
     mount.appendChild(canvas);
 
     const render = () => {
       renderer.render(scene, camera);
     };
     renderRef.current = render;
+
+    let animation = 0;
+    const tick = (time: number) => {
+      animation = requestAnimationFrame(tick);
+      const playback = playbackRef.current;
+      if (playback) {
+        applyWater(playback, time);
+      }
+      render();
+    };
+    animation = requestAnimationFrame(tick);
 
     const frame = (bounds: Bounds) => {
       boundsRef.current = bounds;
@@ -445,6 +865,7 @@ export default function TerrainScene() {
     resize();
 
     return () => {
+      cancelAnimationFrame(animation);
       observer.disconnect();
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
@@ -453,10 +874,17 @@ export default function TerrainScene() {
       renderRef.current = () => {};
       frameRef.current = () => {};
       boundsRef.current = null;
+      playbackRef.current = null;
       meshRef.current = null;
+      waterMeshRef.current = null;
       geometry.dispose();
       mesh.geometry.dispose();
       material.dispose();
+      waterGeometry.dispose();
+      if (waterMesh.geometry !== waterGeometry) {
+        waterMesh.geometry.dispose();
+      }
+      waterMaterial.dispose();
       renderer.dispose();
       canvas.remove();
     };
@@ -464,14 +892,25 @@ export default function TerrainScene() {
 
   useEffect(() => {
     const mesh = meshRef.current;
-    if (!mesh) {
+    const waterMesh = waterMeshRef.current;
+    if (!mesh || !waterMesh) {
       return;
     }
 
-    const next = terracedGeometry(terrainFor(type, seed));
+    const terrain = terrainFor(type, seed);
+    const waves = CreateWaterWaves(terrain, seed);
+    const next = terracedGeometry(terrain, waves.amplitudes);
     const previous = mesh.geometry;
     mesh.geometry = next;
     previous.dispose();
+
+    const surface = createWaterSurface(terrain);
+    const previousWater = waterMesh.geometry;
+    waterMesh.geometry = surface.geometry;
+    previousWater.dispose();
+    const playback = { surface, waves };
+    playbackRef.current = playback;
+    applyWater(playback, performance.now());
 
     const box = next.boundingBox;
     if (!box) {
