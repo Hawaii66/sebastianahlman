@@ -31,11 +31,17 @@ export type NoiseOptions = {
   scale: number;
 };
 
+export type WaterOptions = {
+  percent: number;
+  noise: NoiseOptions;
+};
+
 export type TerrainOptions = {
   size: Size;
   seed: string;
   noise: NoiseOptions;
   biomeNoise: NoiseOptions;
+  water: WaterOptions;
   biomes: Biome[];
 };
 

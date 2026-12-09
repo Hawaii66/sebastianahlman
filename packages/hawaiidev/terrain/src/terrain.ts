@@ -11,6 +11,7 @@ import type {
 } from "./types";
 
 const BiomeSpread = 0.28;
+const WaterShore = 0.12;
 
 export function IsInside(terrain: Terrain, position: Position): boolean {
   return (
@@ -38,8 +39,16 @@ export function GenerateTerrain(options: TerrainOptions): Terrain {
     options.biomeNoise,
   );
   const moisture = CreateNoise(`${options.seed}:moisture`, options.biomeNoise);
+  const water = CreateNoise(`${options.seed}:water`, options.water.noise);
   const island = CreateIslandMask(options.seed, options.size);
-  const cells = CreateCells(elevation, temperature, moisture, island, options);
+  const cells = CreateCells(
+    elevation,
+    temperature,
+    moisture,
+    water,
+    island,
+    options,
+  );
 
   const terrain: Terrain = {
     size: options.size,
@@ -53,9 +62,11 @@ function CreateCells(
   elevation: SampleNoise,
   temperature: SampleNoise,
   moisture: SampleNoise,
+  water: SampleNoise,
   island: SampleNoise,
   options: TerrainOptions,
 ): Cell[] {
+  const shore = WaterShoreline(water, options);
   const cells: Cell[] = [];
   for (let y = 0; y < options.size.height; y++) {
     for (let x = 0; x < options.size.width; x++) {
@@ -66,7 +77,10 @@ function CreateCells(
         options.biomes,
       );
       const blended = BlendHeight(options.biomes, weights, elevation(position));
-      const shaped = blended * island(position);
+      const shaped =
+        blended *
+        island(position) *
+        ShoreFactor(water(position), shore.level, shore.coast);
       const height = shaped <= 0 ? 0 : Math.round(shaped);
       const biome = DominantBiome(options.biomes, weights);
       const color = BandColor(biome, height);
@@ -74,6 +88,44 @@ function CreateCells(
     }
   }
   return cells;
+}
+
+function WaterShoreline(
+  water: SampleNoise,
+  options: TerrainOptions,
+): { level: number; coast: number } {
+  const percent = Math.min(1, Math.max(0, options.water.percent));
+  if (percent <= 0) {
+    return { level: Number.NEGATIVE_INFINITY, coast: Number.NEGATIVE_INFINITY };
+  }
+
+  const samples: number[] = [];
+  for (let y = 0; y < options.size.height; y++) {
+    for (let x = 0; x < options.size.width; x++) {
+      samples.push(water({ x, y }));
+    }
+  }
+  samples.sort((left, right) => left - right);
+  return {
+    level: Percentile(samples, percent),
+    coast: Percentile(samples, Math.min(1, percent + WaterShore)),
+  };
+}
+
+function Percentile(samples: number[], percent: number): number {
+  const index = Math.ceil(percent * samples.length) - 1;
+  return samples[Math.min(samples.length - 1, Math.max(0, index))];
+}
+
+function ShoreFactor(value: number, level: number, coast: number): number {
+  if (value <= level) {
+    return 0;
+  }
+  if (coast <= level || value >= coast) {
+    return 1;
+  }
+  const t = (value - level) / (coast - level);
+  return t * t * (3 - 2 * t);
 }
 
 function BiomeHeight(biome: Biome, elevation: number): number {
