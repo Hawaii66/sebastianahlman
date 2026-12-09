@@ -1,0 +1,471 @@
+import { describe, expect, it } from "vitest";
+import {
+  ApplySteering,
+  BoidsConfigs,
+  CreateFlock,
+  type CyclePhase,
+  FlockPhase,
+  ModulateSteering,
+  NextFlight,
+  StepFlock,
+} from "./index";
+import type { Flock, SteeringConfig } from "./types";
+
+const Volume = { width: 100, height: 80, depth: 100 };
+
+function Rules(patch?: Partial<SteeringConfig>): SteeringConfig {
+  return {
+    separation: { weight: 0, radius: 0 },
+    alignment: { weight: 0, radius: 0 },
+    cohesion: { weight: 0, radius: 0 },
+    bounds: { weight: 0, margin: 0 },
+    level: 0,
+    maxSpeed: 8,
+    maxForce: 6,
+    minSpeed: 0,
+    ...patch,
+  };
+}
+
+function Distance(flock: Flock): number {
+  const a = flock.boids[0]?.position;
+  const b = flock.boids[1]?.position;
+  if (!a || !b) {
+    throw new Error("expected two boids");
+  }
+  return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+function HeadingDot(flock: Flock): number {
+  const a = flock.boids[0]?.velocity;
+  const b = flock.boids[1]?.velocity;
+  if (!a || !b) {
+    throw new Error("expected two boids");
+  }
+  const al = Math.hypot(a.x, a.y, a.z);
+  const bl = Math.hypot(b.x, b.y, b.z);
+  return (a.x * b.x + a.y * b.y + a.z * b.z) / (al * bl);
+}
+
+function Place(steering: SteeringConfig, count = 2): Flock {
+  return CreateFlock({
+    size: Volume,
+    count,
+    seed: "test",
+    steering,
+  });
+}
+
+describe("CreateFlock", () => {
+  it("uses the requested count and keeps boids inside the volume", () => {
+    const flock = CreateFlock({
+      ...BoidsConfigs[0].value(),
+      count: 25,
+    });
+
+    expect(flock.boids).toHaveLength(25);
+    for (const boid of flock.boids) {
+      expect(boid.position.x).toBeGreaterThanOrEqual(0);
+      expect(boid.position.x).toBeLessThanOrEqual(flock.size.width);
+      expect(boid.position.y).toBeGreaterThanOrEqual(0);
+      expect(boid.position.y).toBeLessThanOrEqual(flock.size.height);
+      expect(boid.position.z).toBeGreaterThanOrEqual(0);
+      expect(boid.position.z).toBeLessThanOrEqual(flock.size.depth);
+    }
+  });
+
+  it("repeats the same layout for a seed", () => {
+    const options = BoidsConfigs[0].value();
+    const a = CreateFlock(options);
+    const b = CreateFlock(options);
+    expect(a.boids[0]?.position).toEqual(b.boids[0]?.position);
+    expect(a.boids[0]?.velocity).toEqual(b.boids[0]?.velocity);
+  });
+});
+
+describe("StepFlock", () => {
+  it("separates neighbors, including across a grid cell boundary", () => {
+    const flock = Place(
+      Rules({
+        separation: { weight: 1.5, radius: 10 },
+      }),
+    );
+    const left = flock.boids[0];
+    const right = flock.boids[1];
+    if (!left || !right) {
+      throw new Error("expected two boids");
+    }
+    left.position = { x: 9, y: 40, z: 40 };
+    right.position = { x: 11, y: 40, z: 40 };
+    left.velocity = { x: 0, y: 0, z: 0 };
+    right.velocity = { x: 0, y: 0, z: 0 };
+
+    const before = Distance(flock);
+    for (let i = 0; i < 30; i++) {
+      StepFlock(flock, 1 / 60);
+    }
+    expect(Distance(flock)).toBeGreaterThan(before + 1);
+  });
+
+  it("aligns headings of neighbors", () => {
+    const flock = Place(
+      Rules({
+        alignment: { weight: 1, radius: 20 },
+        maxSpeed: 8,
+        maxForce: 4,
+      }),
+    );
+    const a = flock.boids[0];
+    const b = flock.boids[1];
+    if (!a || !b) {
+      throw new Error("expected two boids");
+    }
+    a.position = { x: 40, y: 40, z: 40 };
+    b.position = { x: 42, y: 40, z: 40 };
+    a.velocity = { x: 8, y: 0, z: 0 };
+    b.velocity = { x: 0, y: 8, z: 0 };
+
+    const before = HeadingDot(flock);
+    for (let i = 0; i < 90; i++) {
+      StepFlock(flock, 1 / 60);
+    }
+    expect(HeadingDot(flock)).toBeGreaterThan(before + 0.2);
+  });
+
+  it("pulls neighbors together", () => {
+    const flock = Place(
+      Rules({
+        cohesion: { weight: 1, radius: 100 },
+        maxSpeed: 10,
+        maxForce: 5,
+      }),
+    );
+    const a = flock.boids[0];
+    const b = flock.boids[1];
+    if (!a || !b) {
+      throw new Error("expected two boids");
+    }
+    a.position = { x: 20, y: 40, z: 40 };
+    b.position = { x: 80, y: 40, z: 40 };
+    a.velocity = { x: 0, y: 0, z: 0 };
+    b.velocity = { x: 0, y: 0, z: 0 };
+
+    const before = Distance(flock);
+    for (let i = 0; i < 60; i++) {
+      StepFlock(flock, 1 / 60);
+    }
+    expect(Distance(flock)).toBeLessThan(before - 5);
+  });
+
+  it("turns around before leaving the volume", () => {
+    const flock = Place(
+      Rules({
+        bounds: { weight: 4, margin: 30 },
+        maxSpeed: 10,
+        maxForce: 8,
+      }),
+      1,
+    );
+    const boid = flock.boids[0];
+    if (!boid) {
+      throw new Error("expected a boid");
+    }
+    boid.position = { x: 8, y: 40, z: 40 };
+    boid.velocity = { x: -10, y: 0, z: 0 };
+
+    for (let i = 0; i < 180; i++) {
+      StepFlock(flock, 1 / 60);
+    }
+    expect(boid.velocity.x).toBeGreaterThan(0);
+    expect(boid.position.x).toBeGreaterThanOrEqual(0);
+    expect(boid.position.x).toBeLessThanOrEqual(flock.size.width);
+  });
+
+  it("keeps a preset flock inside the volume", () => {
+    const flock = CreateFlock({ ...BoidsConfigs[0].value(), count: 40 });
+    for (let i = 0; i < 600; i++) {
+      StepFlock(flock, 1 / 60);
+    }
+    for (const boid of flock.boids) {
+      expect(boid.position.x).toBeGreaterThanOrEqual(0);
+      expect(boid.position.x).toBeLessThanOrEqual(flock.size.width);
+      expect(boid.position.y).toBeGreaterThanOrEqual(0);
+      expect(boid.position.y).toBeLessThanOrEqual(flock.size.height);
+      expect(boid.position.z).toBeGreaterThanOrEqual(0);
+      expect(boid.position.z).toBeLessThanOrEqual(flock.size.depth);
+      expect(Number.isFinite(boid.velocity.x)).toBe(true);
+      expect(Number.isFinite(boid.velocity.y)).toBe(true);
+      expect(Number.isFinite(boid.velocity.z)).toBe(true);
+    }
+  });
+
+  it("coasts in a straight line after steering is cleared", () => {
+    const flock = Place(Rules());
+    const boid = flock.boids[0];
+    if (!boid) {
+      throw new Error("expected a boid");
+    }
+    boid.position = { x: 50, y: 40, z: 50 };
+    boid.velocity = { x: 4, y: 0, z: 0 };
+    ApplySteering(flock, Rules());
+    StepFlock(flock, 1 / 60);
+    expect(boid.velocity.x).toBeCloseTo(4);
+    expect(boid.position.x).toBeCloseTo(50 + 4 / 60);
+  });
+
+  it("flattens a climb into horizontal flight", () => {
+    const flock = Place(
+      Rules({
+        level: 2,
+        maxSpeed: 10,
+        maxForce: 8,
+      }),
+      1,
+    );
+    const boid = flock.boids[0];
+    if (!boid) {
+      throw new Error("expected a boid");
+    }
+    boid.position = { x: 50, y: 40, z: 50 };
+    boid.velocity = { x: 6, y: 8, z: 0 };
+
+    for (let i = 0; i < 90; i++) {
+      StepFlock(flock, 1 / 60);
+    }
+
+    const horizontal = Math.hypot(boid.velocity.x, boid.velocity.z);
+    expect(Math.abs(boid.velocity.y)).toBeLessThan(horizontal * 0.35);
+    expect(horizontal).toBeGreaterThan(6);
+  });
+});
+
+function Spread(flock: Flock): number {
+  const count = flock.boids.length;
+  let x = 0;
+  let y = 0;
+  let z = 0;
+  for (const boid of flock.boids) {
+    x += boid.position.x;
+    y += boid.position.y;
+    z += boid.position.z;
+  }
+  x /= count;
+  y /= count;
+  z /= count;
+  let total = 0;
+  for (const boid of flock.boids) {
+    const dx = boid.position.x - x;
+    const dy = boid.position.y - y;
+    const dz = boid.position.z - z;
+    total += dx * dx + dy * dy + dz * dz;
+  }
+  return Math.sqrt(total / count);
+}
+
+function Reach(phase: CyclePhase, seed: string): Flock {
+  const options = BoidsConfigs[0]?.value();
+  if (!options) {
+    throw new Error("missing preset");
+  }
+  for (let n = 0; n < 24; n++) {
+    const flock = CreateFlock({
+      size: options.size,
+      count: 16,
+      seed: `${seed}-${n}`,
+      steering: options.steering,
+      cycle: { period: 30 },
+    });
+    let guard = 0;
+    while (FlockPhase(flock) !== phase && guard < 6000) {
+      StepFlock(flock, 1 / 60);
+      guard += 1;
+    }
+    if (FlockPhase(flock) === phase) {
+      return flock;
+    }
+  }
+  throw new Error(`never reached ${phase}`);
+}
+
+function ClusterAt(flock: Flock) {
+  for (let i = 0; i < flock.boids.length; i++) {
+    const boid = flock.boids[i];
+    if (!boid) {
+      continue;
+    }
+    boid.position = {
+      x: 46 + (i % 4) * 1.2,
+      y: 28,
+      z: 46 + Math.floor(i / 4) * 1.2,
+    };
+    boid.velocity = { x: 8, y: 1, z: 3 };
+  }
+}
+
+describe("steering cycle", () => {
+  const base = Rules({
+    separation: { weight: 1, radius: 10 },
+    alignment: { weight: 1, radius: 10 },
+    cohesion: { weight: 1, radius: 10 },
+  });
+
+  it("starts on alignment and later favors separation", () => {
+    const aligned = ModulateSteering(base, 1);
+    const scattered = ModulateSteering(base, 0);
+    expect(aligned.alignment.weight).toBeGreaterThan(aligned.separation.weight);
+    expect(scattered.separation.weight).toBeGreaterThan(
+      scattered.alignment.weight,
+    );
+    expect(scattered.cohesion.weight).toBeLessThan(aligned.cohesion.weight);
+  });
+
+  it("swaps align and scatter more often than it lands", () => {
+    expect(NextFlight("align", 0)).toBe("land");
+    expect(NextFlight("align", 0.24)).toBe("land");
+    expect(NextFlight("align", 0.25)).toBe("scatter");
+    expect(NextFlight("scatter", 0)).toBe("land");
+    expect(NextFlight("scatter", 0.5)).toBe("align");
+    expect(NextFlight("land", 0.9)).toBe("scatter");
+
+    let lands = 0;
+    for (let n = 0; n < 40; n++) {
+      const flock = CreateFlock({
+        size: { width: 40, height: 40, depth: 40 },
+        count: 1,
+        seed: `order-${n}`,
+        steering: Rules(),
+        cycle: { period: 30 },
+      });
+      let guard = 0;
+      while (
+        (FlockPhase(flock) === "align" || FlockPhase(flock) === "shift") &&
+        guard < 2000
+      ) {
+        StepFlock(flock, 0.05);
+        guard += 1;
+      }
+      const phase = FlockPhase(flock);
+      if (phase === "land") {
+        lands += 1;
+      } else {
+        expect(phase).toBe("scatter");
+      }
+    }
+    expect(lands).toBeGreaterThan(2);
+    expect(lands).toBeLessThan(20);
+  });
+
+  it("returns to scatter after landing", () => {
+    const flock = Reach("land", "after-land");
+    let guard = 0;
+    while (
+      (FlockPhase(flock) === "land" ||
+        FlockPhase(flock) === "ground" ||
+        FlockPhase(flock) === "takeoff") &&
+      guard < 4000
+    ) {
+      StepFlock(flock, 0.05);
+      guard += 1;
+    }
+    expect(FlockPhase(flock)).toBe("scatter");
+  });
+
+  it("keeps the stored steering fixed while the flock spreads", () => {
+    const aligned = Reach("align", "spread-align");
+    const scattered = Reach("scatter", "spread-scatter");
+    ClusterAt(aligned);
+    ClusterAt(scattered);
+    const stored = aligned.steering.separation.weight;
+    for (let i = 0; i < 150; i++) {
+      StepFlock(aligned, 1 / 60);
+      StepFlock(scattered, 1 / 60);
+    }
+    expect(aligned.steering.separation.weight).toBe(stored);
+    expect(scattered.steering.separation.weight).toBe(stored);
+    expect(FlockPhase(aligned)).toBe("align");
+    expect(FlockPhase(scattered)).toBe("scatter");
+    expect(Spread(scattered)).toBeGreaterThan(Spread(aligned) + 2);
+  });
+
+  it("lands, rests, and takes off together", () => {
+    const period = 30;
+    const flock = CreateFlock({
+      size: { width: 80, height: 50, depth: 80 },
+      count: 6,
+      seed: "land",
+      steering: Rules({
+        level: 1,
+        maxSpeed: 16,
+        maxForce: 8,
+        minSpeed: 4,
+      }),
+      cycle: { period },
+    });
+    for (let i = 0; i < flock.boids.length; i++) {
+      const boid = flock.boids[i];
+      if (!boid) {
+        continue;
+      }
+      boid.position = { x: 20 + i * 6, y: 36, z: 24 + (i % 3) * 5 };
+      boid.velocity = { x: 4, y: 0, z: 1 };
+    }
+    let guard = 0;
+    while (FlockPhase(flock) !== "land" && guard < 8000) {
+      StepFlock(flock, 1 / 60);
+      guard += 1;
+    }
+    expect(FlockPhase(flock)).toBe("land");
+    for (let i = 0; i < flock.boids.length; i++) {
+      const boid = flock.boids[i];
+      if (!boid) {
+        continue;
+      }
+      boid.position = { x: 20 + i * 6, y: 36, z: 24 + (i % 3) * 5 };
+      boid.velocity = { x: 4, y: 0, z: 1 };
+    }
+    while (FlockPhase(flock) === "land" && guard < 9000) {
+      StepFlock(flock, 1 / 60);
+      guard += 1;
+    }
+    for (const boid of flock.boids) {
+      expect(boid.position.y).toBeLessThan(6);
+    }
+    expect(FlockPhase(flock)).toBe("ground");
+    for (let i = 0; i < 90; i++) {
+      StepFlock(flock, 1 / 60);
+    }
+    expect(FlockPhase(flock)).toBe("ground");
+    const rested = flock.boids.map((boid) => boid.position.y);
+    const parked = flock.boids.map((boid) => ({
+      x: boid.position.x,
+      z: boid.position.z,
+    }));
+    for (let i = 0; i < 30; i++) {
+      StepFlock(flock, 1 / 60);
+    }
+    for (let i = 0; i < flock.boids.length; i++) {
+      const boid = flock.boids[i];
+      const spot = parked[i];
+      if (!boid || !spot) {
+        throw new Error("expected a resting boid");
+      }
+      expect(boid.position.y).toBeLessThan(3);
+      expect(boid.velocity.x).toBe(0);
+      expect(boid.velocity.z).toBe(0);
+      expect(boid.position.x).toBe(spot.x);
+      expect(boid.position.z).toBe(spot.z);
+    }
+    for (let i = 0; i < 90; i++) {
+      StepFlock(flock, 1 / 60);
+    }
+    for (let i = 0; i < flock.boids.length; i++) {
+      const boid = flock.boids[i];
+      const height = rested[i];
+      if (!boid || height === undefined) {
+        throw new Error("expected a resting boid");
+      }
+      expect(boid.position.y).toBeGreaterThan(height + 2);
+      expect(boid.position.y).toBeLessThan(flock.size.height * 0.45);
+    }
+  });
+});

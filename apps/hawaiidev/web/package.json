@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@astrojs/react": "7.1.9",
+    "@sebastianahlman/boids": "workspace:*",
     "@sebastianahlman/terrain": "workspace:*",
     "astro": "7.4.14",
     "oxc-transform-react": "0.156.0",
