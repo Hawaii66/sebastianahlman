@@ -1,5 +1,7 @@
 import {
+  ColorToRgb,
   GenerateTerrain,
+  GetCell,
   type Terrain,
   TerrainConfigs,
 } from "@sebastianahlman/terrain";
@@ -7,7 +9,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   AmbientLight,
   BufferGeometry,
-  Color,
   DirectionalLight,
   Float32BufferAttribute,
   Mesh,
@@ -96,25 +97,15 @@ function addQuad(
 
 function terracedGeometry(terrain: Terrain): BufferGeometry {
   const { width, height } = terrain.size;
-  const levels = new Int16Array(width * height);
-  const color = new Color();
   const cellColors = new Float32Array(width * height * 3);
 
   for (const cell of terrain.cells) {
     const index = cell.position.y * width + cell.position.x;
-    levels[index] = cell.height;
-    color.set(cell.color);
-    cellColors[index * 3] = color.r;
-    cellColors[index * 3 + 1] = color.g;
-    cellColors[index * 3 + 2] = color.b;
+    const [red, green, blue] = ColorToRgb(cell.color);
+    cellColors[index * 3] = red;
+    cellColors[index * 3 + 1] = green;
+    cellColors[index * 3 + 2] = blue;
   }
-
-  const levelAt = (x: number, y: number) => {
-    if (x < 0 || y < 0 || x >= width || y >= height) {
-      return 0;
-    }
-    return levels[y * width + x];
-  };
 
   const maxVertices = width * height * 30;
   const positions = new Float32Array(maxVertices * 3);
@@ -123,7 +114,7 @@ function terracedGeometry(terrain: Terrain): BufferGeometry {
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const level = levelAt(x, y);
+      const level = GetCell(terrain, { x, y })?.height ?? 0;
       const colorIndex = (y * width + x) * 3;
       const red = cellColors[colorIndex] ?? 0;
       const green = cellColors[colorIndex + 1] ?? 0;
@@ -150,7 +141,7 @@ function terracedGeometry(terrain: Terrain): BufferGeometry {
         blue,
       );
 
-      const east = levelAt(x + 1, y);
+      const east = GetCell(terrain, { x: x + 1, y })?.height ?? 0;
       if (level > east) {
         cursor = addQuad(
           positions,
@@ -174,7 +165,7 @@ function terracedGeometry(terrain: Terrain): BufferGeometry {
         );
       }
 
-      const west = levelAt(x - 1, y);
+      const west = GetCell(terrain, { x: x - 1, y })?.height ?? 0;
       if (level > west) {
         cursor = addQuad(
           positions,
@@ -198,7 +189,7 @@ function terracedGeometry(terrain: Terrain): BufferGeometry {
         );
       }
 
-      const south = levelAt(x, y + 1);
+      const south = GetCell(terrain, { x, y: y + 1 })?.height ?? 0;
       if (level > south) {
         cursor = addQuad(
           positions,
@@ -222,7 +213,7 @@ function terracedGeometry(terrain: Terrain): BufferGeometry {
         );
       }
 
-      const north = levelAt(x, y - 1);
+      const north = GetCell(terrain, { x, y: y - 1 })?.height ?? 0;
       if (level > north) {
         cursor = addQuad(
           positions,
