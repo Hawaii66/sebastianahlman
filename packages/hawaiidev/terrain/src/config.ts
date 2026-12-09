@@ -65,8 +65,8 @@ export const TerrainConfigs: {
       biomeNoise: DefaultBiomeNoise,
       biomes: [
         Place(GrassHeight, GrassBands, 0, 0),
-        Place(DesertHeight, DesertBands, 0.45, 0.2),
-        Place(MountainHeight, MountainBands, -0.6, -0.35),
+        Place(DesertHeight, DesertBands, 0.8, 0.4),
+        Place(MountainHeight, MountainBands, -0.7, -0.35),
       ],
     }),
   },
@@ -102,9 +102,9 @@ export const TerrainConfigs: {
       },
       biomeNoise: { ...DefaultBiomeNoise, scale: 76 },
       biomes: [
-        Place(DesertHeight, DesertBands, 0, 0),
-        Place(GrassHeight, GrassBands, -0.4, 0.2),
-        Place(MountainHeight, MountainBands, 0.5, 0.3),
+          Place(GrassHeight, GrassBands, -0.7, 0.7),
+          Place(DesertHeight, DesertBands, 0, 0),
+        Place(MountainHeight, MountainBands, 0.7, 0.7),
       ],
     }),
   },
