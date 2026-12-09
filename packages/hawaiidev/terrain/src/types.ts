@@ -15,7 +15,8 @@ export type Height = {
 
 export type ColorBand = {
   height: number;
-  colors: string[];
+  color: string;
+  variation: number;
 };
 
 export type Biome = Height & {

@@ -8,11 +8,11 @@ import type {
 } from "./types";
 
 const DefaultSize: Size = { width: 128, height: 128 };
-const DefaultGrassColors = ["#00ff00", "#00cc00", "#009900"];
-const DefaultWaterColors = ["#0000ff", "#0000cc", "#000099"];
-const DefaultMountainColors = ["#964B00", "#8B4513", "#A0522D"];
-const DefaultDesertColors = ["#ffff00", "#ffcc00", "#ff9900"];
-const DefaultSnowColors = ["#ffffff", "#f0f0f0", "#e0e0e0"];
+const DefaultGrassColor = "#00cc00";
+const DefaultWaterColor = "#0000cc";
+const DefaultMountainColor = "#8B4513";
+const DefaultDesertColor = "#ffcc00";
+const DefaultSnowColor = "#f0f0f0";
 
 const GrassHeight: Height = { baseHeight: 1, heightVariation: 4 };
 const DesertHeight: Height = { baseHeight: 1, heightVariation: 1 };
@@ -32,18 +32,18 @@ const DefaultIsland = {
     max: 0.97,
 };
 
-function Bands(low: string[]): ColorBand[] {
+function Bands(low: string, variation: number): ColorBand[] {
     return [
-        { height: 0, colors: DefaultWaterColors },
-        { height: 4, colors: low },
-        { height: 10, colors: DefaultMountainColors },
-        { height: Number.POSITIVE_INFINITY, colors: DefaultSnowColors },
+        { height: 0, color: DefaultWaterColor, variation: 0.25 },
+        { height: 4, color: low, variation },
+        { height: 10, color: DefaultMountainColor, variation: 0.1 },
+        { height: Number.POSITIVE_INFINITY, color: DefaultSnowColor, variation: 0.08 },
     ];
 }
 
-const GrassBands = Bands(DefaultGrassColors);
-const DesertBands = Bands(DefaultDesertColors);
-const MountainBands = Bands(DefaultMountainColors);
+const GrassBands = Bands(DefaultGrassColor, 0.2);
+const DesertBands = Bands(DefaultDesertColor, 0.1);
+const MountainBands = Bands(DefaultMountainColor, 0.16);
 
 function Place(
     height: Height,

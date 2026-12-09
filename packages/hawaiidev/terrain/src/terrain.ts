@@ -1,4 +1,5 @@
 import { CreateCell } from "./cell";
+import { VaryColor } from "./color";
 import { CreateIslandMask, CreateNoise } from "./noise";
 import type {
   Biome,
@@ -177,7 +178,7 @@ function DominantBiome(biomes: Biome[], weights: number[]): Biome {
 
 function BandColor(biome: Biome, height: number): string {
   const band = ColorBandFor(biome.colors, height);
-  return band.colors[Math.floor(Math.random() * band.colors.length)];
+  return VaryColor(band.color, band.variation);
 }
 
 function ColorBandFor(bands: ColorBand[], height: number): ColorBand {
