@@ -469,3 +469,158 @@ describe("steering cycle", () => {
     }
   });
 });
+
+describe("heightfield", () => {
+  it("starts above the surface", () => {
+    const flock = CreateFlock({
+      size: { width: 40, height: 22, depth: 40 },
+      count: 20,
+      seed: "high",
+      ground: () => 12,
+      steering: Rules({ bounds: { weight: 1, margin: 4 } }),
+    });
+    for (const boid of flock.boids) {
+      expect(boid.position.y).toBeGreaterThanOrEqual(12);
+    }
+  });
+
+  it("stays above a wall instead of flying through it", () => {
+    const ground = (x: number) => (x >= 36 ? 18 : 0);
+    const flock = CreateFlock({
+      size: { width: 80, height: 40, depth: 40 },
+      count: 1,
+      seed: "wall",
+      ground,
+      steering: Rules({
+        level: 1.2,
+        maxSpeed: 12,
+        maxForce: 10,
+        minSpeed: 6,
+        bounds: { weight: 1, margin: 4 },
+      }),
+    });
+    const boid = flock.boids[0];
+    if (!boid) {
+      throw new Error("expected a boid");
+    }
+    boid.position = { x: 8, y: 4, z: 20 };
+    boid.velocity = { x: 12, y: 0, z: 0 };
+
+    let crossed = false;
+    for (let i = 0; i < 360; i++) {
+      StepFlock(flock, 1 / 60);
+      const surface = ground(boid.position.x);
+      expect(boid.position.y).toBeGreaterThanOrEqual(surface - 1e-6);
+      if (boid.position.x >= 36) {
+        crossed = true;
+        expect(boid.position.y).toBeGreaterThanOrEqual(18);
+      }
+    }
+    expect(crossed).toBe(true);
+  });
+
+  it("lands on the heightfield", () => {
+    const ground = (x: number) => (x < 40 ? 4 : 11);
+    const flock = CreateFlock({
+      size: { width: 80, height: 50, depth: 80 },
+      count: 2,
+      seed: "mesh-land",
+      ground,
+      steering: Rules({
+        level: 1,
+        maxSpeed: 16,
+        maxForce: 8,
+        minSpeed: 4,
+      }),
+      cycle: { period: 30 },
+    });
+    const first = flock.boids[0];
+    const second = flock.boids[1];
+    if (!first || !second) {
+      throw new Error("expected two boids");
+    }
+    first.position = { x: 20, y: 36, z: 24 };
+    first.velocity = { x: 4, y: 0, z: 1 };
+    second.position = { x: 56, y: 36, z: 30 };
+    second.velocity = { x: 4, y: 0, z: 1 };
+
+    let guard = 0;
+    while (FlockPhase(flock) !== "land" && guard < 8000) {
+      StepFlock(flock, 1 / 60);
+      guard += 1;
+    }
+    expect(FlockPhase(flock)).toBe("land");
+    first.position = { x: 20, y: 36, z: 24 };
+    first.velocity = { x: 2, y: 0, z: 0 };
+    second.position = { x: 56, y: 36, z: 30 };
+    second.velocity = { x: 2, y: 0, z: 0 };
+    while (FlockPhase(flock) === "land" && guard < 9000) {
+      StepFlock(flock, 1 / 60);
+      guard += 1;
+    }
+    expect(FlockPhase(flock)).toBe("ground");
+    for (let i = 0; i < 90; i++) {
+      StepFlock(flock, 1 / 60);
+    }
+    for (const boid of flock.boids) {
+      expect(boid.position.y).toBeCloseTo(ground(boid.position.x), 5);
+      expect(boid.velocity.x).toBe(0);
+      expect(boid.velocity.z).toBe(0);
+    }
+  });
+
+  it("keeps flying over water instead of landing", () => {
+    const ground = (x: number) => (x < 40 ? 0 : 6);
+    const flock = CreateFlock({
+      size: { width: 80, height: 40, depth: 80 },
+      count: 2,
+      seed: "water",
+      ground,
+      water: (x) => x < 40,
+      steering: Rules({
+        level: 1,
+        maxSpeed: 12,
+        maxForce: 8,
+        minSpeed: 4,
+        bounds: { weight: 1, margin: 4 },
+      }),
+      cycle: { period: 30 },
+    });
+    const overWater = flock.boids[0];
+    const overLand = flock.boids[1];
+    if (!overWater || !overLand) {
+      throw new Error("expected two boids");
+    }
+    overWater.position = { x: 16, y: 24, z: 20 };
+    overWater.velocity = { x: 0, y: 0, z: 4 };
+    overLand.position = { x: 58, y: 24, z: 20 };
+    overLand.velocity = { x: 0, y: 0, z: 2 };
+
+    let guard = 0;
+    while (FlockPhase(flock) !== "land" && guard < 8000) {
+      StepFlock(flock, 1 / 60);
+      guard += 1;
+    }
+    expect(FlockPhase(flock)).toBe("land");
+    overWater.position = { x: 16, y: 24, z: 20 };
+    overWater.velocity = { x: 0, y: 0, z: 4 };
+    overLand.position = { x: 58, y: 24, z: 20 };
+    overLand.velocity = { x: 0, y: 0, z: 2 };
+    while (FlockPhase(flock) === "land" && guard < 9000) {
+      StepFlock(flock, 1 / 60);
+      guard += 1;
+    }
+    expect(FlockPhase(flock)).toBe("ground");
+    for (let i = 0; i < 60; i++) {
+      StepFlock(flock, 1 / 60);
+    }
+    expect(overLand.position.y).toBeCloseTo(6, 5);
+    expect(overLand.velocity.x).toBe(0);
+    expect(overLand.velocity.z).toBe(0);
+    expect(overWater.position.x).toBeLessThan(40);
+    expect(overWater.position.y).toBeGreaterThan(8);
+    expect(
+      Math.hypot(overWater.velocity.x, overWater.velocity.z),
+    ).toBeGreaterThan(2);
+  });
+});

@@ -11,6 +11,7 @@ import type {
   BoidsOptions,
   CycleConfig,
   Flock,
+  GroundSample,
   Rule,
   Size,
   SteeringConfig,
@@ -23,6 +24,10 @@ const GroundClearance = 1;
 const VerticalWeight = 4;
 const LiftHeight = 10;
 const LiftForce = 0.55;
+const TerrainClearance = 2;
+const TerrainLook = 28;
+const TerrainAvoidWeight = 8;
+const TerrainCeilingMargin = 2;
 const KeySpan = 100003;
 const KeyOffset = 50000;
 
@@ -126,15 +131,63 @@ function CreateRandom(seed: string | undefined): () => number {
   return Mulberry32(HashSeed(seed));
 }
 
-function Spawn(random: () => number, size: Size, margin: number): Vec3 {
+function SampleGround(
+  ground: GroundSample,
+  x: number,
+  z: number,
+  ceiling: number,
+): number {
+  const height = ground(x, z);
+  if (!Number.isFinite(height)) {
+    return 0;
+  }
+  return Math.min(ceiling, Math.max(0, height));
+}
+
+function OverWater(flock: Flock, boid: Boid): boolean {
+  const water = flock.water;
+  if (!water) {
+    return false;
+  }
+  return water(boid.position.x, boid.position.z);
+}
+
+function LandingY(flock: Flock, boid: Boid): number {
+  if (!flock.ground) {
+    return Math.min(GroundClearance, flock.size.height / 2);
+  }
+  return SampleGround(
+    flock.ground,
+    boid.position.x,
+    boid.position.z,
+    flock.size.height,
+  );
+}
+
+function Spawn(
+  random: () => number,
+  size: Size,
+  margin: number,
+  ground: GroundSample | null,
+): Vec3 {
   const insetX = Math.min(Math.max(0, margin), size.width / 2);
   const insetY = Math.min(Math.max(0, margin), size.height / 2);
   const insetZ = Math.min(Math.max(0, margin), size.depth / 2);
-  return {
+  const position = {
     x: insetX + random() * (size.width - insetX * 2),
     y: insetY + random() * (size.height - insetY * 2),
     z: insetZ + random() * (size.depth - insetZ * 2),
   };
+  if (!ground) {
+    return position;
+  }
+  const surface = SampleGround(ground, position.x, position.z, size.height);
+  const low = Math.min(size.height, surface + TerrainClearance);
+  if (position.y < low) {
+    const span = size.height - low;
+    position.y = span <= 0 ? size.height : low + random() * span;
+  }
+  return position;
 }
 
 function SpawnVelocity(
@@ -194,7 +247,13 @@ function CellKey(ix: number, iy: number, iz: number): number {
   );
 }
 
-function Rebuild(grid: Grid, boids: Boid[], cellSize: number, size: Size) {
+function Rebuild(
+  grid: Grid,
+  boids: Boid[],
+  cellSize: number,
+  size: Size,
+  airborneOnly: (boid: Boid) => boolean,
+) {
   for (let i = 0; i < grid.used.length; i++) {
     const bucket = grid.buckets.get(grid.used[i] ?? 0);
     if (bucket) {
@@ -211,8 +270,9 @@ function Rebuild(grid: Grid, boids: Boid[], cellSize: number, size: Size) {
   }
 
   for (let i = 0; i < boids.length; i++) {
-    const position = boids[i]?.position;
-    if (!position) {
+    const boid = boids[i];
+    const position = boid?.position;
+    if (!boid || !position || !airborneOnly(boid)) {
       continue;
     }
     const key = CellKey(
@@ -430,6 +490,9 @@ function ApplyBounds(
   const { position, velocity } = boid;
   const { width, height, depth } = flock.size;
   const desired = scratch.desired;
+  const ceiling = flock.ground
+    ? Math.min(bounds.margin, TerrainCeilingMargin)
+    : bounds.margin;
   desired.x = 0;
   desired.y = 0;
   desired.z = 0;
@@ -438,9 +501,9 @@ function ApplyBounds(
   } else if (position.x > width - bounds.margin) {
     desired.x = -maxSpeed;
   }
-  if (floor && position.y < bounds.margin) {
+  if (floor && !flock.ground && position.y < bounds.margin) {
     desired.y = maxSpeed;
-  } else if (position.y > height - bounds.margin) {
+  } else if (position.y > height - ceiling) {
     desired.y = -maxSpeed;
   }
   if (position.z < bounds.margin) {
@@ -449,6 +512,96 @@ function ApplyBounds(
     desired.z = -maxSpeed;
   }
   Contribute(accel, desired, velocity, bounds.weight, maxSpeed, maxForce);
+}
+
+function ApplyTerrain(
+  flock: Flock,
+  scratch: Scratch,
+  boid: Boid,
+  accel: Vec3,
+  steering: SteeringConfig,
+  settling: boolean,
+) {
+  const ground = flock.ground;
+  if (!ground) {
+    return;
+  }
+  const { position, velocity } = boid;
+  const ceiling = flock.size.height;
+  let ahead = SampleGround(ground, position.x, position.z, ceiling);
+  const horizontal = Math.hypot(velocity.x, velocity.z);
+  let dirX = 1;
+  let dirZ = 0;
+  let reach = 6;
+  if (horizontal > 1e-3) {
+    const inv = 1 / horizontal;
+    dirX = velocity.x * inv;
+    dirZ = velocity.z * inv;
+    reach = Math.min(TerrainLook, Math.max(6, horizontal * 1.6));
+    ahead = Math.max(
+      ahead,
+      SampleGround(
+        ground,
+        position.x + dirX * reach * 0.35,
+        position.z + dirZ * reach * 0.35,
+        ceiling,
+      ),
+      SampleGround(
+        ground,
+        position.x + dirX * reach * 0.7,
+        position.z + dirZ * reach * 0.7,
+        ceiling,
+      ),
+      SampleGround(
+        ground,
+        position.x + dirX * reach,
+        position.z + dirZ * reach,
+        ceiling,
+      ),
+    );
+  }
+  const pad = settling ? 0 : TerrainClearance;
+  const deficit = ahead + pad - position.y;
+  if (deficit <= 0) {
+    return;
+  }
+  const severity = Math.min(1, deficit / 6);
+  const desired = scratch.desired;
+  const keep = 1 - 0.9 * severity;
+  desired.x = velocity.x * keep;
+  desired.y = steering.maxSpeed;
+  desired.z = velocity.z * keep;
+  if (horizontal > 1e-3) {
+    const side = reach * 0.45;
+    const px = -dirZ;
+    const pz = dirX;
+    const left = SampleGround(
+      ground,
+      position.x + px * side,
+      position.z + pz * side,
+      ceiling,
+    );
+    const right = SampleGround(
+      ground,
+      position.x - px * side,
+      position.z - pz * side,
+      ceiling,
+    );
+    if (Math.abs(left - right) > 1) {
+      const turn = left < right ? 1 : -1;
+      const slide = steering.maxSpeed * severity;
+      desired.x += px * turn * slide;
+      desired.z += pz * turn * slide;
+    }
+  }
+  Contribute(
+    accel,
+    desired,
+    velocity,
+    2 + severity * (TerrainAvoidWeight - 2),
+    steering.maxSpeed,
+    steering.maxForce,
+  );
 }
 
 function ApplyDescent(
@@ -557,21 +710,15 @@ function Integrate(
   AddScaled(boid.position, boid.position, boid.velocity, dt);
 }
 
-function Contain(boid: Boid, size: Size) {
+function Contain(flock: Flock, boid: Boid) {
   const { position, velocity } = boid;
+  const { size } = flock;
   if (position.x < 0) {
     position.x = 0;
     velocity.x = Math.abs(velocity.x);
   } else if (position.x > size.width) {
     position.x = size.width;
     velocity.x = -Math.abs(velocity.x);
-  }
-  if (position.y < 0) {
-    position.y = 0;
-    velocity.y = Math.abs(velocity.y);
-  } else if (position.y > size.height) {
-    position.y = size.height;
-    velocity.y = -Math.abs(velocity.y);
   }
   if (position.z < 0) {
     position.z = 0;
@@ -580,17 +727,31 @@ function Contain(boid: Boid, size: Size) {
     position.z = size.depth;
     velocity.z = -Math.abs(velocity.z);
   }
+  const floor = flock.ground
+    ? SampleGround(flock.ground, position.x, position.z, size.height)
+    : 0;
+  if (position.y < floor) {
+    position.y = floor;
+    if (velocity.y < 0) {
+      velocity.y = flock.ground ? 0 : -velocity.y;
+    }
+  } else if (position.y > size.height) {
+    position.y = size.height;
+    velocity.y = -Math.abs(velocity.y);
+  }
 }
 
 export function CreateFlock(options: BoidsOptions): Flock {
   const size = SanitizeSize(options.size);
   const steering = SanitizeSteering(options.steering);
   const count = Math.max(0, Math.floor(Finite(options.count, 0)));
+  const ground = options.ground ?? null;
+  const water = options.water ?? null;
   const random = CreateRandom(options.seed);
   const boids: Boid[] = [];
   for (let i = 0; i < count; i++) {
     boids.push({
-      position: Spawn(random, size, steering.bounds.margin),
+      position: Spawn(random, size, steering.bounds.margin, ground),
       velocity: SpawnVelocity(
         random,
         steering.minSpeed,
@@ -605,6 +766,8 @@ export function CreateFlock(options: BoidsOptions): Flock {
     steering,
     time: 0,
     cycle: SanitizeCycle(options.cycle),
+    ground,
+    water,
   };
   if (flock.cycle) {
     const cycleRandom =
@@ -643,11 +806,11 @@ export function StepFlock(flock: Flock, dt: number): void {
     }
   }
   const steering = ModulateSteering(flock.steering, FlockAlign(flock));
+  const cruise = ModulateSteering(flock.steering, flock.cycle ? 1 : null);
   const phase: CyclePhase = FlockPhase(flock);
   const settling = phase === "land" || phase === "ground";
   const leavingLevel = settling || phase === "takeoff";
   const { boids, size } = flock;
-  const groundY = Math.min(GroundClearance, size.height / 2);
   const flight = phase === "ground" ? { ...steering, minSpeed: 0 } : steering;
   const sepRadius =
     steering.separation.weight !== 0 ? steering.separation.radius : 0;
@@ -657,8 +820,9 @@ export function StepFlock(flock: Flock, dt: number): void {
     steering.cohesion.weight !== 0 ? steering.cohesion.radius : 0;
   const radius = Math.max(sepRadius, alignRadius, cohRadius);
   const scratch = ScratchFor(flock);
+  const flying = (boid: Boid) => !settling || OverWater(flock, boid);
   if (radius > 0) {
-    Rebuild(scratch.grid, boids, radius, size);
+    Rebuild(scratch.grid, boids, radius, size, flying);
   } else {
     scratch.grid.active = false;
   }
@@ -669,22 +833,33 @@ export function StepFlock(flock: Flock, dt: number): void {
 
   for (let index = 0; index < boids.length; index++) {
     const accel = Acceleration(scratch, index);
-    if (radius > 0 && !settling) {
+    const boid = boids[index];
+    if (!boid) {
+      continue;
+    }
+    const aloft = settling && OverWater(flock, boid);
+    const guide = aloft ? cruise : steering;
+    if (radius > 0 && (!settling || aloft)) {
       ResetNeighbors(scratch);
       scratch.index = index;
       ForNeighbors(flock, scratch);
-      ApplyNeighbors(flock, scratch, index, accel, steering);
+      ApplyNeighbors(flock, scratch, index, accel, guide);
     }
-    const boid = boids[index];
-    if (boid && !(settling && HasLanded(boid, groundY))) {
-      ApplyBounds(flock, scratch, boid, accel, steering, !leavingLevel);
-      if (phase === "takeoff") {
-        ApplyLift(accel, boid, groundY, steering.maxForce);
-        ApplyLevel(scratch, boid, accel, steering);
-      } else if (settling && boid.position.y > groundY) {
+    const surface = LandingY(flock, boid);
+    if (!(settling && !aloft && HasLanded(boid, surface))) {
+      ApplyBounds(flock, scratch, boid, accel, guide, !leavingLevel || aloft);
+      if (phase === "takeoff" || aloft) {
+        if (phase === "takeoff") {
+          ApplyLift(accel, boid, surface, steering.maxForce);
+        }
+        ApplyLevel(scratch, boid, accel, guide);
+        ApplyTerrain(flock, scratch, boid, accel, guide, false);
+      } else if (settling && boid.position.y > surface) {
         ApplyDescent(scratch, boid, accel, steering);
+        ApplyTerrain(flock, scratch, boid, accel, steering, true);
       } else if (!leavingLevel) {
         ApplyLevel(scratch, boid, accel, steering);
+        ApplyTerrain(flock, scratch, boid, accel, steering, false);
       }
     }
   }
@@ -695,12 +870,16 @@ export function StepFlock(flock: Flock, dt: number): void {
     if (!boid || !accel) {
       continue;
     }
-    if (settling && HasLanded(boid, groundY)) {
-      Park(boid, groundY);
+    const surface = LandingY(flock, boid);
+    const aloft = settling && OverWater(flock, boid);
+    if (settling && !aloft && HasLanded(boid, surface)) {
+      Park(boid, surface);
       continue;
     }
-    Integrate(boid, accel, flight, step);
-    Contain(boid, size);
-    Settle(boid, phase, groundY);
+    Integrate(boid, accel, aloft ? cruise : flight, step);
+    Contain(flock, boid);
+    if (!OverWater(flock, boid)) {
+      Settle(boid, phase, LandingY(flock, boid));
+    }
   }
 }

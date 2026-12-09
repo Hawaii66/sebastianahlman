@@ -1,4 +1,12 @@
 import {
+  BoidsConfigs,
+  CreateFlock,
+  DefaultCycle,
+  type Flock,
+  FlockPhase,
+  StepFlock,
+} from "@sebastianahlman/boids";
+import {
   ColorToRgb,
   CreateWaterWaves,
   GenerateTerrain,
@@ -11,12 +19,15 @@ import { useEffect, useRef, useState } from "react";
 import {
   AmbientLight,
   BufferGeometry,
+  ConeGeometry,
   DirectionalLight,
   DoubleSide,
   DynamicDrawUsage,
   Float32BufferAttribute,
+  InstancedMesh,
   Mesh,
   MeshLambertMaterial,
+  Object3D,
   PerspectiveCamera,
   Scene,
   Vector3,
@@ -36,11 +47,138 @@ const MaxPolar = Math.PI / 2 - 0.05;
 const WaveLoopMs = 24000;
 const MapEdgeDrop = 5;
 const MapEdgeColor = "#808080";
+const FlightHeadroom = 10;
+const FlockCount = 720;
+const FlockMaxSpeed = 9;
+const FlockMinSpeed = 3.5;
+const BirdDummy = new Object3D();
+const BirdHeading = new Vector3();
+const BirdForward = new Vector3(0, 0, 1);
 
 type Bounds = {
   center: Vector3;
   size: Vector3;
 };
+
+function flightSize(terrain: Terrain) {
+  let peak = 0;
+  for (const cell of terrain.cells) {
+    if (cell.height > peak) {
+      peak = cell.height;
+    }
+  }
+  return {
+    width: terrain.size.width,
+    height: peak + FlightHeadroom,
+    depth: terrain.size.height,
+  };
+}
+
+function groundAt(terrain: Terrain, x: number, z: number): number {
+  const { width, height } = terrain.size;
+  const ix = Math.min(width - 1, Math.max(0, Math.floor(x)));
+  const iz = Math.min(height - 1, Math.max(0, Math.floor(z)));
+  return terrain.cells[iz * width + ix]?.height ?? 0;
+}
+
+function flockFor(terrain: Terrain): Flock {
+  const config = BoidsConfigs[0];
+  if (!config) {
+    throw new Error("No boids configs");
+  }
+  const options = config.value();
+  return CreateFlock({
+    ...options,
+    count: FlockCount,
+    size: flightSize(terrain),
+    steering: {
+      ...options.steering,
+      maxSpeed: FlockMaxSpeed,
+      minSpeed: FlockMinSpeed,
+    },
+    ground: (x, z) => groundAt(terrain, x, z),
+    water: (x, z) => groundAt(terrain, x, z) <= 0,
+    cycle: DefaultCycle,
+  });
+}
+
+function birdGeometry(): ConeGeometry {
+  const geometry = new ConeGeometry(0.7, 2.6, 5);
+  geometry.rotateX(Math.PI / 2);
+  geometry.translate(0, 0.7, 0);
+  return geometry;
+}
+
+function createBirds(count: number): InstancedMesh {
+  const mesh = new InstancedMesh(
+    birdGeometry(),
+    new MeshLambertMaterial({ color: 0xffb14a }),
+    Math.max(count, 1),
+  );
+  mesh.count = count;
+  mesh.frustumCulled = false;
+  mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+  return mesh;
+}
+
+function writeBirds(mesh: InstancedMesh, flock: Flock) {
+  const originX = flock.size.width / 2;
+  const originZ = flock.size.depth / 2;
+  mesh.count = flock.boids.length;
+  for (let i = 0; i < flock.boids.length; i++) {
+    const boid = flock.boids[i];
+    if (!boid) {
+      continue;
+    }
+    BirdDummy.position.set(
+      boid.position.x - originX,
+      boid.position.y,
+      boid.position.z - originZ,
+    );
+    BirdHeading.set(boid.velocity.x, boid.velocity.y, boid.velocity.z);
+    if (BirdHeading.lengthSq() > 1e-8) {
+      BirdHeading.normalize();
+      BirdDummy.quaternion.setFromUnitVectors(BirdForward, BirdHeading);
+    } else {
+      BirdDummy.quaternion.identity();
+    }
+    BirdDummy.updateMatrix();
+    mesh.setMatrixAt(i, BirdDummy.matrix);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+}
+
+function disposeBirds(mesh: InstancedMesh) {
+  mesh.geometry.dispose();
+  const material = mesh.material;
+  if (Array.isArray(material)) {
+    for (const entry of material) {
+      entry.dispose();
+    }
+  } else {
+    material.dispose();
+  }
+  mesh.removeFromParent();
+}
+
+function moodLabel(phase: ReturnType<typeof FlockPhase>): string {
+  if (phase === "scatter") {
+    return "Scattering";
+  }
+  if (phase === "land") {
+    return "Landing";
+  }
+  if (phase === "ground") {
+    return "Landed";
+  }
+  if (phase === "takeoff") {
+    return "Taking off";
+  }
+  if (phase === "shift") {
+    return "Shifting";
+  }
+  return "Aligning";
+}
 
 function terrainFor(type: string, seed: string): Terrain {
   const config =
@@ -706,14 +844,22 @@ function placeCamera(camera: PerspectiveCamera, bounds: Bounds) {
 
 export default function TerrainScene() {
   const mountRef = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<Scene | null>(null);
   const meshRef = useRef<Mesh | null>(null);
   const waterMeshRef = useRef<Mesh | null>(null);
+  const birdsRef = useRef<InstancedMesh | null>(null);
+  const flockRef = useRef<Flock | null>(null);
   const playbackRef = useRef<WaterPlayback | null>(null);
   const boundsRef = useRef<Bounds | null>(null);
   const renderRef = useRef<() => void>(() => {});
   const frameRef = useRef<(bounds: Bounds) => void>(() => {});
   const [seed, setSeed] = useState(DefaultSeed);
   const [type, setType] = useState(DefaultType);
+  const [mood, setMood] = useState("Aligning");
+  const publishMoodRef = useRef<(label: string) => void>(() => {});
+  publishMoodRef.current = (label) => {
+    setMood((current) => (current === label ? current : label));
+  };
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -732,6 +878,7 @@ export default function TerrainScene() {
     canvas.style.touchAction = "none";
 
     const scene = new Scene();
+    sceneRef.current = scene;
     const camera = new PerspectiveCamera(40, 1, 0.1, 2000);
     scene.add(new AmbientLight(0xffffff, 0.55));
     const sun = new DirectionalLight(0xffffff, 1.4);
@@ -762,11 +909,25 @@ export default function TerrainScene() {
     renderRef.current = render;
 
     let animation = 0;
+    let last = performance.now();
+    let shownAt = 0;
     const tick = (time: number) => {
       animation = requestAnimationFrame(tick);
+      const dt = Math.min(0.05, (time - last) / 1000);
+      last = time;
       const playback = playbackRef.current;
       if (playback) {
         applyWater(playback, time);
+      }
+      const flock = flockRef.current;
+      const birds = birdsRef.current;
+      if (flock && birds) {
+        StepFlock(flock, dt);
+        writeBirds(birds, flock);
+        if (flock.cycle && time - shownAt > 100) {
+          shownAt = time;
+          publishMoodRef.current(moodLabel(FlockPhase(flock)));
+        }
       }
       render();
     };
@@ -875,6 +1036,7 @@ export default function TerrainScene() {
       frameRef.current = () => {};
       boundsRef.current = null;
       playbackRef.current = null;
+      sceneRef.current = null;
       meshRef.current = null;
       waterMeshRef.current = null;
       geometry.dispose();
@@ -891,9 +1053,10 @@ export default function TerrainScene() {
   }, []);
 
   useEffect(() => {
+    const scene = sceneRef.current;
     const mesh = meshRef.current;
     const waterMesh = waterMeshRef.current;
-    if (!mesh || !waterMesh) {
+    if (!scene || !mesh || !waterMesh) {
       return;
     }
 
@@ -912,14 +1075,39 @@ export default function TerrainScene() {
     playbackRef.current = playback;
     applyWater(playback, performance.now());
 
+    const flock = flockFor(terrain);
+    flockRef.current = flock;
+    const previousBirds = birdsRef.current;
+    if (previousBirds) {
+      disposeBirds(previousBirds);
+    }
+    const birds = createBirds(flock.boids.length);
+    writeBirds(birds, flock);
+    scene.add(birds);
+    birdsRef.current = birds;
+    publishMoodRef.current(moodLabel(FlockPhase(flock)));
+
     const box = next.boundingBox;
     if (!box) {
       throw new Error("Terrain mesh has no bounds");
     }
-    frameRef.current({
-      center: box.getCenter(new Vector3()),
-      size: box.getSize(new Vector3()),
-    });
+    const center = box.getCenter(new Vector3());
+    const size = box.getSize(new Vector3());
+    const bottom = box.min.y;
+    const ceiling = flock.size.height;
+    center.y = (bottom + ceiling) / 2;
+    size.y = Math.max(size.y, ceiling - bottom);
+    frameRef.current({ center, size });
+
+    return () => {
+      disposeBirds(birds);
+      if (birdsRef.current === birds) {
+        birdsRef.current = null;
+      }
+      if (flockRef.current === flock) {
+        flockRef.current = null;
+      }
+    };
   }, [seed, type]);
 
   return (
@@ -969,6 +1157,10 @@ export default function TerrainScene() {
             ))}
           </select>
         </label>
+        <span style={fieldStyle}>
+          Flock
+          <span>{mood}</span>
+        </span>
       </form>
     </div>
   );
