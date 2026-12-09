@@ -1,5 +1,10 @@
 import alea from "alea";
-import { createNoise2D, type NoiseFunction2D } from "simplex-noise";
+import {
+  createNoise2D,
+  createNoise4D,
+  type NoiseFunction2D,
+  type NoiseFunction4D,
+} from "simplex-noise";
 import type {
   IslandOptions,
   NoiseOptions,
@@ -72,6 +77,46 @@ function Mask(
   const ny = halfHeight > 0 ? (position.y - halfHeight) / halfHeight : 0;
   const squareDistance = Math.max(Math.abs(nx), Math.abs(ny));
   return IslandFalloff(squareDistance, EdgeNoise(noise, position), island);
+}
+
+const WaveNoise: NoiseOptions = {
+  scale: 16,
+  octaves: 3,
+  persistence: 0.5,
+  lacunarity: 2,
+};
+
+function Fbm4(
+  noise: NoiseFunction4D,
+  position: Position,
+  loopX: number,
+  loopY: number,
+  options: NoiseOptions,
+): number {
+  let amplitude = 1;
+  let frequency = 1;
+  let noiseHeight = 0;
+  let maxAmplitude = 0;
+
+  for (let i = 0; i < options.octaves; i++) {
+    const sampleX = (position.x / options.scale) * frequency;
+    const sampleY = (position.y / options.scale) * frequency;
+    noiseHeight += noise(sampleX, sampleY, loopX, loopY) * amplitude;
+    maxAmplitude += amplitude;
+    amplitude *= options.persistence;
+    frequency *= options.lacunarity;
+  }
+
+  return noiseHeight / maxAmplitude;
+}
+
+export function CreateWaveSampler(
+  seed: string,
+): (position: Position, loopX: number, loopY: number) => number {
+  const prn = alea(`${seed}:waves`);
+  const noise = createNoise4D(prn);
+  return (position, loopX, loopY) =>
+    Fbm4(noise, position, loopX, loopY, WaveNoise);
 }
 
 export function CreateNoise(seed: string, options: NoiseOptions): SampleNoise {

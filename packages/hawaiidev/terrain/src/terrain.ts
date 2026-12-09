@@ -1,6 +1,6 @@
 import { CreateCell } from "./cell";
 import { VaryColor } from "./color";
-import { CreateIslandMask, CreateNoise } from "./noise";
+import { CreateIslandMask, CreateNoise, CreateWaveSampler } from "./noise";
 import type {
   Biome,
   Cell,
@@ -9,10 +9,15 @@ import type {
   SampleNoise,
   Terrain,
   TerrainOptions,
+  WaterWaves,
 } from "./types";
 
 const BiomeSpread = 0.28;
 const WaterShore = 0.12;
+const ShoreWaveAmplitude = 0.9;
+const OpenWaveAmplitude = 2;
+const OpenWaveDistance = 10;
+const WaterWaveFrameCount = 64;
 
 export function IsInside(terrain: Terrain, position: Position): boolean {
   return (
@@ -179,6 +184,101 @@ function DominantBiome(biomes: Biome[], weights: number[]): Biome {
 function BandColor(biome: Biome, height: number): string {
   const band = ColorBandFor(biome.colors, height);
   return VaryColor(band.color, band.variation);
+}
+
+function WaveReach(distance: number): number {
+  if (distance < 1) {
+    return OpenWaveAmplitude;
+  }
+  const span = OpenWaveDistance - 1;
+  const t = Math.min(1, Math.max(0, (distance - 1) / span));
+  const smooth = t * t * (3 - 2 * t);
+  return ShoreWaveAmplitude + (OpenWaveAmplitude - ShoreWaveAmplitude) * smooth;
+}
+
+function DistanceToLand(terrain: Terrain): Int16Array {
+  const { width, height } = terrain.size;
+  const count = terrain.cells.length;
+  const distance = new Int16Array(count);
+  distance.fill(-1);
+  const queue: number[] = [];
+
+  for (let index = 0; index < count; index++) {
+    if (terrain.cells[index].height === 0) {
+      continue;
+    }
+    distance[index] = 0;
+    queue.push(index);
+  }
+
+  for (let head = 0; head < queue.length; head++) {
+    const index = queue[head];
+    const x = index % width;
+    const y = Math.floor(index / width);
+    const next = distance[index] + 1;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dy === 0) {
+          continue;
+        }
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) {
+          continue;
+        }
+        const neighbor = ny * width + nx;
+        if (distance[neighbor] !== -1) {
+          continue;
+        }
+        distance[neighbor] = next;
+        queue.push(neighbor);
+      }
+    }
+  }
+
+  return distance;
+}
+
+export function CreateWaterWaves(terrain: Terrain, seed: string): WaterWaves {
+  const sample = CreateWaveSampler(seed);
+  const frameCount = WaterWaveFrameCount;
+  const cellCount = terrain.cells.length;
+  const frames = new Float32Array(frameCount * cellCount);
+  const amplitudes = new Float32Array(cellCount);
+  const distance = DistanceToLand(terrain);
+
+  for (let index = 0; index < cellCount; index++) {
+    if (terrain.cells[index].height !== 0) {
+      continue;
+    }
+    amplitudes[index] = WaveReach(distance[index]);
+  }
+
+  for (let frame = 0; frame < frameCount; frame++) {
+    const angle = (frame / frameCount) * Math.PI * 2;
+    const loopX = Math.cos(angle);
+    const loopY = Math.sin(angle);
+    const offset = frame * cellCount;
+    const shore = sample({ x: 0, y: 0 }, loopX, loopY) * ShoreWaveAmplitude;
+    for (let index = 0; index < cellCount; index++) {
+      const reach = amplitudes[index];
+      if (reach === 0) {
+        continue;
+      }
+      frames[offset + index] =
+        distance[index] === 1
+          ? shore
+          : sample(terrain.cells[index].position, loopX, loopY) * reach;
+    }
+  }
+
+  return {
+    frames,
+    frameCount,
+    cellCount,
+    amplitude: OpenWaveAmplitude,
+    amplitudes,
+  };
 }
 
 function ColorBandFor(bands: ColorBand[], height: number): ColorBand {
