@@ -42,25 +42,6 @@ export const MountainTerrain: TerrainOptionsWithDefaults = (seed) => ({
     }
 })
 
-export const AmplitudeTerrain: TerrainOptionsWithDefaults = (seed) => ({
-    size: DefaultSize,
-    seed: seed,
-    noise: {
-        scale: 10,
-        octaves: 8,
-        persistence: 0.5,
-        lacunarity: 2
-    },
-    height: {
-        bands: [
-            { height: -0.2, colors: DefaultWaterColors }, 
-            { height: 0.0, colors: DefaultGrassColors }, 
-            { height: 0.5, colors: ["#964B00"] }, 
-            { height: 1.0, colors: ["#ffffff"] } 
-        ]
-    }
-})
-
 export const WaterTerrain: TerrainOptionsWithDefaults = (seed) => ({
     size: DefaultSize,
     seed: seed,
@@ -73,28 +54,7 @@ export const WaterTerrain: TerrainOptionsWithDefaults = (seed) => ({
     height: {
         bands: [
             { height: -0.2, colors: DefaultWaterColors }, 
-            { height: 0.0, colors: ["#00ffff"] }, 
-            { height: 0.5, colors: ["#964B00"] }, 
-            { height: 1.0, colors: ["#ffffff"] } 
-        ]
-    }
-})
-
-export const LavaTerrain: TerrainOptionsWithDefaults = (seed) => ({
-    size: DefaultSize,
-    seed: seed,
-    noise: {
-        scale: 20,
-        octaves: 5,
-        persistence: 0.5,
-        lacunarity: 2
-    },
-    height: {
-        bands: [
-            { height: -0.2, colors: ["#000000"] }, 
-            { height: 0.0, colors: ["#ff4500"] }, 
-            { height: 0.5, colors: ["#ff6347"] }, 
-            { height: 1.0, colors: ["#ffffff"] } 
+            { height: 0.5, colors: DefaultGrassColors }, 
         ]
     }
 })
@@ -112,7 +72,7 @@ export const DesertTerrain: TerrainOptionsWithDefaults = (seed) => ({
         bands: [
             { height: -0.2, colors: DefaultWaterColors }, 
             { height: 0.0, colors: ["#ffff00"] }, 
-            { height: 0.5, colors: ["#964B00"] }, 
+            { height: 0.8, colors: ["#964B00"] }, 
             { height: 1.0, colors: ["#ffffff"] } 
         ]
     }
