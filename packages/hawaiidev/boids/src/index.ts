@@ -19,8 +19,10 @@ export type {
   BoundsRule,
   CycleConfig,
   Flock,
+  GroundSample,
   Rule,
   Size,
   SteeringConfig,
   Vec3,
+  WaterSample,
 } from "./types";

@@ -40,6 +40,12 @@ export type CycleConfig = {
   period: number;
 };
 
+/** Height of the ground at a horizontal position. Used to avoid and land on a mesh. */
+export type GroundSample = (x: number, z: number) => number;
+
+/** True where the mesh is water, so a boid keeps flying instead of landing. */
+export type WaterSample = (x: number, z: number) => boolean;
+
 export type BoidsOptions = {
   size: Size;
   count: number;
@@ -48,6 +54,14 @@ export type BoidsOptions = {
   seed?: string;
   /** When set, separation and alignment take turns. */
   cycle?: CycleConfig | null;
+  /** When set, the flock treats this surface as the ground. */
+  ground?: GroundSample;
+  /** When set, boids over water stay airborne through a landing. */
+  water?: WaterSample;
+  /**
+   * Soft ceiling. Takeoff may climb past it, up to size.height, until landing.
+   */
+  cruiseHeight?: number;
 };
 
 export type Boid = {
@@ -62,4 +76,10 @@ export type Flock = {
   steering: SteeringConfig;
   time: number;
   cycle: CycleConfig | null;
+  /** Null keeps the flat floor. Otherwise each boid lands on this surface. */
+  ground: GroundSample | null;
+  /** Null lets every boid land. Otherwise water cells are skipped. */
+  water: WaterSample | null;
+  /** Null uses size.height as the only ceiling. */
+  cruiseHeight: number | null;
 };
