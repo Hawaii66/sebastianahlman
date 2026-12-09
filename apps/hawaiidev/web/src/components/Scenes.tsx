@@ -1,15 +1,16 @@
 import { useState } from "react";
+import BallsScene from "./BallsScene";
 import BoidsScene from "./BoidsScene";
 import TerrainScene from "./TerrainScene";
 
-type SceneName = "terrain" | "boids";
+type SceneName = "terrain" | "boids" | "balls";
 
 export default function Scenes() {
   const [scene, setScene] = useState<SceneName>("terrain");
 
   return (
     <>
-      {scene === "terrain" ? <TerrainScene /> : <BoidsScene />}
+      <View scene={scene} />
       <nav style={navStyle}>
         <SceneButton
           current={scene}
@@ -23,9 +24,25 @@ export default function Scenes() {
           onSelect={setScene}
           label="Boids"
         />
+        <SceneButton
+          current={scene}
+          name="balls"
+          onSelect={setScene}
+          label="Balls"
+        />
       </nav>
     </>
   );
+}
+
+function View({ scene }: { scene: SceneName }) {
+  if (scene === "terrain") {
+    return <TerrainScene />;
+  }
+  if (scene === "boids") {
+    return <BoidsScene />;
+  }
+  return <BallsScene />;
 }
 
 function SceneButton({
