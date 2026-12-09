@@ -1,3 +1,8 @@
+export function ColorToRgb(color: string): [number, number, number] {
+  const [red, green, blue] = HexChannels(color);
+  return [SrgbToLinear(red), SrgbToLinear(green), SrgbToLinear(blue)];
+}
+
 export function VaryColor(color: string, variation: number): string {
   const [hue, saturation, lightness] = HexToHsl(color);
   const next = Math.min(
@@ -7,11 +12,23 @@ export function VaryColor(color: string, variation: number): string {
   return HslToHex(hue, saturation, next);
 }
 
-function HexToHsl(color: string): [number, number, number] {
+function HexChannels(color: string): [number, number, number] {
   const value = Number.parseInt(color.slice(1), 16);
-  const red = ((value >> 16) & 255) / 255;
-  const green = ((value >> 8) & 255) / 255;
-  const blue = (value & 255) / 255;
+  return [
+    ((value >> 16) & 255) / 255,
+    ((value >> 8) & 255) / 255,
+    (value & 255) / 255,
+  ];
+}
+
+function SrgbToLinear(channel: number): number {
+  return channel <= 0.04045
+    ? channel / 12.92
+    : ((channel + 0.055) / 1.055) ** 2.4;
+}
+
+function HexToHsl(color: string): [number, number, number] {
+  const [red, green, blue] = HexChannels(color);
   const max = Math.max(red, green, blue);
   const min = Math.min(red, green, blue);
   const lightness = (max + min) / 2;
