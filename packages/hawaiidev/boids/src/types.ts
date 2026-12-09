@@ -58,6 +58,10 @@ export type BoidsOptions = {
   ground?: GroundSample;
   /** When set, boids over water stay airborne through a landing. */
   water?: WaterSample;
+  /**
+   * Soft ceiling. Takeoff may climb past it, up to size.height, until landing.
+   */
+  cruiseHeight?: number;
 };
 
 export type Boid = {
@@ -76,4 +80,6 @@ export type Flock = {
   ground: GroundSample | null;
   /** Null lets every boid land. Otherwise water cells are skipped. */
   water: WaterSample | null;
+  /** Null uses size.height as the only ceiling. */
+  cruiseHeight: number | null;
 };

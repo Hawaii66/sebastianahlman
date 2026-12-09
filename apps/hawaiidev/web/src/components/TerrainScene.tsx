@@ -48,9 +48,13 @@ const WaveLoopMs = 24000;
 const MapEdgeDrop = 5;
 const MapEdgeColor = "#808080";
 const FlightHeadroom = 10;
-const FlockCount = 720;
+const CruiseHeadroom = 2;
+const FlockCount = 300;
 const FlockMaxSpeed = 9;
 const FlockMinSpeed = 3.5;
+const EdgeMargin = 48;
+const EdgeWeight = 5;
+const Horizontal = 0.2;
 const BirdDummy = new Object3D();
 const BirdHeading = new Vector3();
 const BirdForward = new Vector3(0, 0, 1);
@@ -60,13 +64,17 @@ type Bounds = {
   size: Vector3;
 };
 
-function flightSize(terrain: Terrain) {
+function terrainPeak(terrain: Terrain): number {
   let peak = 0;
   for (const cell of terrain.cells) {
     if (cell.height > peak) {
       peak = cell.height;
     }
   }
+  return peak;
+}
+
+function flightSize(terrain: Terrain, peak: number) {
   return {
     width: terrain.size.width,
     height: peak + FlightHeadroom,
@@ -87,14 +95,18 @@ function flockFor(terrain: Terrain): Flock {
     throw new Error("No boids configs");
   }
   const options = config.value();
+  const peak = terrainPeak(terrain);
   return CreateFlock({
     ...options,
     count: FlockCount,
-    size: flightSize(terrain),
+    size: flightSize(terrain, peak),
+    cruiseHeight: peak + CruiseHeadroom,
     steering: {
       ...options.steering,
       maxSpeed: FlockMaxSpeed,
       minSpeed: FlockMinSpeed,
+      level: Horizontal,
+      bounds: { weight: EdgeWeight, margin: EdgeMargin },
     },
     ground: (x, z) => groundAt(terrain, x, z),
     water: (x, z) => groundAt(terrain, x, z) <= 0,

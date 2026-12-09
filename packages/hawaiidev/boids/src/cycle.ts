@@ -3,13 +3,15 @@ import type { CycleConfig, Rule, SteeringConfig } from "./types";
 /** Scales how long each visit to a mood lasts. */
 export const DefaultCycle: CycleConfig = { period: 30 };
 
-const AlignSpan = 0.36;
-const ShiftSpan = 0.08;
-const ScatterSpan = 0.12;
+const AlignSpan = 0.52;
+const ShiftSpan = 0.04;
+const ScatterSpan = 0.03;
 const LandSpan = 0.16;
 const GroundSpan = 0.08;
 const TakeoffSpan = 0.1;
 const LandChance = 0.25;
+/** Seconds of flight required after takeoff before another landing. */
+const LandGap = 20;
 
 export type CyclePhase =
   | "align"
@@ -29,6 +31,8 @@ export type CycleScript = {
   from: number;
   to: number;
   mode: FlightMode;
+  /** Seconds until landing may be chosen again. */
+  landCooldown: number;
 };
 
 type Scales = {
@@ -68,9 +72,8 @@ function Hold(
   mode: "align" | "scatter",
   align: number,
   period: number,
-): CycleScript {
+): Omit<CycleScript, "random" | "landCooldown"> {
   return {
-    random: Math.random,
     phase: mode,
     elapsed: 0,
     duration: Span(mode === "align" ? AlignSpan : ScatterSpan, period),
@@ -87,7 +90,7 @@ function Visit(
   from: number,
   to: number,
   period: number,
-): Omit<CycleScript, "random"> {
+): Omit<CycleScript, "random" | "landCooldown"> {
   return {
     phase,
     elapsed: 0,
@@ -101,7 +104,7 @@ function Visit(
 function Follow(
   script: CycleScript,
   period: number,
-): Omit<CycleScript, "random"> {
+): Omit<CycleScript, "random" | "landCooldown"> {
   if (script.phase === "shift") {
     return script.to >= 0.5
       ? Hold("align", 1, period)
@@ -114,12 +117,14 @@ function Follow(
     return Visit("takeoff", "land", TakeoffSpan, 0, 0, period);
   }
   if (script.phase === "takeoff") {
+    script.landCooldown = LandGap;
     return Hold("scatter", 0, period);
   }
-  const next = NextFlight(
-    script.mode === "scatter" ? "scatter" : "align",
-    script.random(),
-  );
+  const mode = script.mode === "scatter" ? "scatter" : "align";
+  let next = NextFlight(mode, script.random());
+  if (next === "land" && script.landCooldown > 0) {
+    next = mode === "align" ? "scatter" : "align";
+  }
   if (next === "land") {
     return Visit("land", "land", LandSpan, 0, 0, period);
   }
@@ -140,6 +145,7 @@ export function CreateScript(
   return {
     ...Hold("align", 1, period),
     random,
+    landCooldown: 0,
   };
 }
 
@@ -149,6 +155,9 @@ export function AdvanceScript(
   period: number,
 ): void {
   script.elapsed += dt;
+  if (script.landCooldown > 0) {
+    script.landCooldown = Math.max(0, script.landCooldown - dt);
+  }
   let guard = 0;
   while (script.elapsed >= script.duration && guard < 8) {
     script.elapsed -= script.duration;
@@ -171,8 +180,8 @@ export function ScriptAlign(script: CycleScript): number {
 function ScalesAt(align: number): Scales {
   const separate = 1 - align;
   return {
-    separationWeight: 0.2 + 2.2 * separate,
-    separationRadius: 0.75 + 1.15 * separate,
+    separationWeight: 0.2 + 1.1 * separate,
+    separationRadius: 0.75 + 0.55 * separate,
     alignmentWeight: 0.15 + 1.75 * align,
     alignmentRadius: 0.8 + 0.6 * align,
     cohesionWeight: 0.08 + 0.5 * align,
