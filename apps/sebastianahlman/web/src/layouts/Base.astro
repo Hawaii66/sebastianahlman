@@ -1,0 +1,71 @@
+---
+import { getAbsoluteLocaleUrl, getRelativeLocaleUrl } from "astro:i18n";
+import Footer from "../components/Footer.astro";
+import Header from "../components/Header.astro";
+import { content, type Locale } from "../data/site";
+import "../styles/global.css";
+
+interface Props {
+  title: string;
+  description: string;
+  showLanguageSwitch?: boolean;
+}
+
+const { title, description, showLanguageSwitch = false } = Astro.props;
+const lang: Locale = Astro.currentLocale === "sv" ? "sv" : "en";
+const page = content[lang];
+const other: Locale = lang === "sv" ? "en" : "sv";
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const image = new URL("/portrait.png", Astro.site);
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#f3efe6" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={image} />
+    {
+      showLanguageSwitch && (
+        <>
+          <link rel="alternate" hreflang="en" href={getAbsoluteLocaleUrl("en")} />
+          <link rel="alternate" hreflang="sv" href={getAbsoluteLocaleUrl("sv")} />
+          <link
+            rel="alternate"
+            hreflang="x-default"
+            href={getAbsoluteLocaleUrl("en")}
+          />
+        </>
+      )
+    }
+  </head>
+  <body>
+    <a class="skip" href="#content">{page.skip}</a>
+    <Header
+      page={page}
+      homeHref={getRelativeLocaleUrl(lang)}
+      languageSwitch={
+        showLanguageSwitch
+          ? {
+              href: getRelativeLocaleUrl(other),
+              label: other === "sv" ? "Svenska" : "English",
+              hreflang: other,
+            }
+          : undefined
+      }
+    />
+    <main id="content">
+      <slot />
+    </main>
+    <Footer page={page} />
+  </body>
+</html>
