@@ -26,6 +26,8 @@ export type SteeringConfig = {
   separation: Rule;
   alignment: Rule;
   cohesion: Rule;
+  /** Push away from other families. Same-family neighbors ignore this. */
+  avoid: Rule;
   bounds: BoundsRule;
   /** How strongly flight is pulled toward the horizontal plane. */
   level: number;
@@ -49,6 +51,11 @@ export type WaterSample = (x: number, z: number) => boolean;
 export type BoidsOptions = {
   size: Size;
   count: number;
+  /**
+   * Counts per family. When set, total boids is the sum and `count` is ignored.
+   * Omit for a single family of `count` boids.
+   */
+  families?: number[];
   steering: SteeringConfig;
   /** Repeats the same initial layout. Omit for a new random flock. */
   seed?: string;
@@ -67,6 +74,8 @@ export type BoidsOptions = {
 export type Boid = {
   position: Vec3;
   velocity: Vec3;
+  /** Species id. Same family flocks; other families only avoid. */
+  family: number;
 };
 
 export type Flock = {

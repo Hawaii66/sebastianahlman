@@ -49,7 +49,7 @@ const MapEdgeDrop = 5;
 const MapEdgeColor = "#808080";
 const FlightHeadroom = 10;
 const CruiseHeadroom = 2;
-const FlockCount = 300;
+const FlockFamilies = [75, 75, 75, 75, 75, 75, 75, 75] as const;
 const FlockMaxSpeed = 16;
 const FlockMinSpeed = 7;
 const EdgeMargin = 48;
@@ -60,14 +60,14 @@ const BirdHeading = new Vector3();
 const BirdForward = new Vector3(0, 0, 1);
 const BirdTint = new Color();
 const BirdPalette = [
-  0xffb14a, // amber
-  0xf59e6c, // coral
-  0xe8c35a, // gold
-  0xd4a373, // sand
-  0xc9a66b, // khaki
-  0xff9f6b, // peach
-  0xe0a878, // soft bronze
-  0xf0c27a, // light honey
+  0x7c3aed, // purple
+  0xf97316, // orange
+  0x22d3ee, // cyan
+  0xfacc15, // yellow
+  0x14b8a6, // teal
+  0xef4444, // red
+  0x84cc16, // lime
+  0xec4899, // pink
 ] as const;
 
 type Bounds = {
@@ -109,7 +109,8 @@ function flockFor(terrain: Terrain): Flock {
   const peak = terrainPeak(terrain);
   return CreateFlock({
     ...options,
-    count: FlockCount,
+    count: FlockFamilies.reduce((sum, n) => sum + n, 0),
+    families: [...FlockFamilies],
     size: flightSize(terrain, peak),
     cruiseHeight: peak + CruiseHeadroom,
     steering: {
@@ -132,7 +133,8 @@ function birdGeometry(): ConeGeometry {
   return geometry;
 }
 
-function createBirds(count: number): InstancedMesh {
+function createBirds(flock: Flock): InstancedMesh {
+  const count = flock.boids.length;
   const mesh = new InstancedMesh(
     birdGeometry(),
     new MeshLambertMaterial({ color: 0xffffff }),
@@ -142,7 +144,8 @@ function createBirds(count: number): InstancedMesh {
   mesh.frustumCulled = false;
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   for (let i = 0; i < count; i++) {
-    const shade = BirdPalette[i % BirdPalette.length] ?? BirdPalette[0];
+    const family = flock.boids[i]?.family ?? 0;
+    const shade = BirdPalette[family % BirdPalette.length] ?? BirdPalette[0];
     BirdTint.setHex(shade);
     // Mild per-bird brightness jitter so repeats don't read as stripes.
     const jitter = 0.9 + ((i * 17) % 21) / 100;
@@ -1085,7 +1088,7 @@ export default function TerrainScene() {
     if (previousBirds) {
       disposeBirds(previousBirds);
     }
-    const birds = createBirds(flock.boids.length);
+    const birds = createBirds(flock);
     writeBirds(birds, flock);
     scene.add(birds);
     birdsRef.current = birds;
