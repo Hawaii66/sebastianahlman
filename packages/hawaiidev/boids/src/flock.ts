@@ -43,13 +43,16 @@ type Scratch = {
   separation: Vec3;
   alignment: Vec3;
   cohesion: Vec3;
+  avoid: Vec3;
   desired: Vec3;
   sepCount: number;
   alignCount: number;
   cohCount: number;
+  avoidCount: number;
   sepRadiusSq: number;
   alignRadiusSq: number;
   cohRadiusSq: number;
+  avoidRadiusSq: number;
   index: number;
   accelerations: Vec3[];
 };
@@ -95,6 +98,7 @@ function SanitizeSteering(steering: SteeringConfig): SteeringConfig {
     separation: SanitizeRule(steering.separation),
     alignment: SanitizeRule(steering.alignment),
     cohesion: SanitizeRule(steering.cohesion),
+    avoid: SanitizeRule(steering.avoid),
     bounds: {
       weight: Finite(steering.bounds.weight, 0),
       margin: Math.max(0, Finite(steering.bounds.margin, 0)),
@@ -104,6 +108,13 @@ function SanitizeSteering(steering: SteeringConfig): SteeringConfig {
     maxForce: Math.max(0, Finite(steering.maxForce, 0)),
     minSpeed: Math.min(maxSpeed, Math.max(0, Finite(steering.minSpeed, 0))),
   };
+}
+
+function FamilyCounts(options: BoidsOptions): number[] {
+  if (options.families && options.families.length > 0) {
+    return options.families.map((n) => Math.max(0, Math.floor(Finite(n, 0))));
+  }
+  return [Math.max(0, Math.floor(Finite(options.count, 0)))];
 }
 
 function HashSeed(seed: string): number {
@@ -171,16 +182,32 @@ function Spawn(
   margin: number,
   ground: GroundSample | null,
   cruiseHeight: number | null,
+  family: number,
+  familyCount: number,
 ): Vec3 {
   const sky = cruiseHeight ?? size.height;
   const insetX = Math.min(Math.max(0, margin), size.width * 0.12);
   const insetY = Math.min(Math.max(0, margin), sky / 2);
   const insetZ = Math.min(Math.max(0, margin), size.depth * 0.12);
+  const minX = insetX;
+  const maxX = size.width - insetX;
+  const minZ = insetZ;
+  const maxZ = size.depth - insetZ;
   const position = {
-    x: insetX + random() * (size.width - insetX * 2),
+    x: minX + random() * Math.max(0, maxX - minX),
     y: insetY + random() * (sky - insetY * 2),
-    z: insetZ + random() * (size.depth - insetZ * 2),
+    z: minZ + random() * Math.max(0, maxZ - minZ),
   };
+  if (familyCount > 1) {
+    const angle = ((family + 0.5) / familyCount) * Math.PI * 2;
+    const cx = size.width / 2 + Math.cos(angle) * size.width * 0.28;
+    const cz = size.depth / 2 + Math.sin(angle) * size.depth * 0.28;
+    const blend = 0.55;
+    position.x = position.x * (1 - blend) + cx * blend;
+    position.z = position.z * (1 - blend) + cz * blend;
+    position.x = Math.min(maxX, Math.max(minX, position.x));
+    position.z = Math.min(maxZ, Math.max(minZ, position.z));
+  }
   if (!ground) {
     return position;
   }
@@ -232,13 +259,16 @@ function ScratchFor(flock: Flock): Scratch {
       separation: { x: 0, y: 0, z: 0 },
       alignment: { x: 0, y: 0, z: 0 },
       cohesion: { x: 0, y: 0, z: 0 },
+      avoid: { x: 0, y: 0, z: 0 },
       desired: { x: 0, y: 0, z: 0 },
       sepCount: 0,
       alignCount: 0,
       cohCount: 0,
+      avoidCount: 0,
       sepRadiusSq: 0,
       alignRadiusSq: 0,
       cohRadiusSq: 0,
+      avoidRadiusSq: 0,
       index: 0,
       accelerations: [],
     };
@@ -398,31 +428,47 @@ function ResetNeighbors(scratch: Scratch) {
   scratch.cohesion.x = 0;
   scratch.cohesion.y = 0;
   scratch.cohesion.z = 0;
+  scratch.avoid.x = 0;
+  scratch.avoid.y = 0;
+  scratch.avoid.z = 0;
   scratch.sepCount = 0;
   scratch.alignCount = 0;
   scratch.cohCount = 0;
+  scratch.avoidCount = 0;
+}
+
+function PushAway(target: Vec3, dx: number, dy: number, dz: number, distSq: number) {
+  if (distSq === 0) {
+    target.x += 1;
+  } else {
+    const inv = 1 / distSq;
+    target.x += dx * inv;
+    target.y += dy * inv;
+    target.z += dz * inv;
+  }
 }
 
 function Consider(flock: Flock, scratch: Scratch, other: number) {
-  const self = flock.boids[scratch.index]?.position;
+  const self = flock.boids[scratch.index];
   const neighbor = flock.boids[other];
   if (!self || !neighbor) {
     return;
   }
-  const dx = self.x - neighbor.position.x;
-  const dy = self.y - neighbor.position.y;
-  const dz = self.z - neighbor.position.z;
+  const dx = self.position.x - neighbor.position.x;
+  const dy = self.position.y - neighbor.position.y;
+  const dz = self.position.z - neighbor.position.z;
   const distSq = dx * dx + dy * dy + dz * dz;
 
-  if (scratch.sepRadiusSq > 0 && distSq <= scratch.sepRadiusSq) {
-    if (distSq === 0) {
-      scratch.separation.x += 1;
-    } else {
-      const inv = 1 / distSq;
-      scratch.separation.x += dx * inv;
-      scratch.separation.y += dy * inv;
-      scratch.separation.z += dz * inv;
+  if (self.family !== neighbor.family) {
+    if (scratch.avoidRadiusSq > 0 && distSq <= scratch.avoidRadiusSq) {
+      PushAway(scratch.avoid, dx, dy, dz, distSq);
+      scratch.avoidCount += 1;
     }
+    return;
+  }
+
+  if (scratch.sepRadiusSq > 0 && distSq <= scratch.sepRadiusSq) {
+    PushAway(scratch.separation, dx, dy, dz, distSq);
     scratch.sepCount += 1;
   }
   if (scratch.alignRadiusSq > 0 && distSq <= scratch.alignRadiusSq) {
@@ -484,6 +530,16 @@ function ApplyNeighbors(
       scratch.cohesion,
       boid.velocity,
       steering.cohesion.weight,
+      steering.maxSpeed,
+      steering.maxForce,
+    );
+  }
+  if (scratch.avoidCount > 0) {
+    Contribute(
+      accel,
+      scratch.avoid,
+      boid.velocity,
+      steering.avoid.weight,
       steering.maxSpeed,
       steering.maxForce,
     );
@@ -827,28 +883,35 @@ function Contain(flock: Flock, boid: Boid, phase: CyclePhase) {
 export function CreateFlock(options: BoidsOptions): Flock {
   const size = SanitizeSize(options.size);
   const steering = SanitizeSteering(options.steering);
-  const count = Math.max(0, Math.floor(Finite(options.count, 0)));
+  const families = FamilyCounts(options);
+  const familyCount = Math.max(1, families.length);
   const ground = options.ground ?? null;
   const water = options.water ?? null;
   const cruiseHeight = SanitizeCruise(options.cruiseHeight, size.height);
   const random = CreateRandom(options.seed);
   const boids: Boid[] = [];
-  for (let i = 0; i < count; i++) {
-    boids.push({
-      position: Spawn(
-        random,
-        size,
-        steering.bounds.margin,
-        ground,
-        cruiseHeight,
-      ),
-      velocity: SpawnVelocity(
-        random,
-        steering.minSpeed,
-        steering.maxSpeed,
-        steering.level,
-      ),
-    });
+  for (let family = 0; family < families.length; family++) {
+    const members = families[family] ?? 0;
+    for (let i = 0; i < members; i++) {
+      boids.push({
+        position: Spawn(
+          random,
+          size,
+          steering.bounds.margin,
+          ground,
+          cruiseHeight,
+          family,
+          familyCount,
+        ),
+        velocity: SpawnVelocity(
+          random,
+          steering.minSpeed,
+          steering.maxSpeed,
+          steering.level,
+        ),
+        family,
+      });
+    }
   }
   const flock: Flock = {
     boids,
@@ -921,7 +984,9 @@ export function StepFlock(flock: Flock, dt: number): void {
     steering.alignment.weight !== 0 ? steering.alignment.radius : 0;
   const cohRadius =
     steering.cohesion.weight !== 0 ? steering.cohesion.radius : 0;
-  const radius = Math.max(sepRadius, alignRadius, cohRadius);
+  const avoidRadius =
+    steering.avoid.weight !== 0 ? steering.avoid.radius : 0;
+  const radius = Math.max(sepRadius, alignRadius, cohRadius, avoidRadius);
   const scratch = ScratchFor(flock);
   const flying = (boid: Boid) => !settling || OverWater(flock, boid);
   if (radius > 0) {
@@ -933,6 +998,7 @@ export function StepFlock(flock: Flock, dt: number): void {
   scratch.sepRadiusSq = sepRadius * sepRadius;
   scratch.alignRadiusSq = alignRadius * alignRadius;
   scratch.cohRadiusSq = cohRadius * cohRadius;
+  scratch.avoidRadiusSq = avoidRadius * avoidRadius;
 
   for (let index = 0; index < boids.length; index++) {
     const accel = Acceleration(scratch, index);

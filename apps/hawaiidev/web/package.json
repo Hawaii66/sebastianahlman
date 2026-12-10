@@ -11,8 +11,10 @@
   "dependencies": {
     "@astrojs/react": "7.1.9",
     "@fontsource-variable/space-grotesk": "5.2.8",
+    "@sebastianahlman/astar": "workspace:*",
     "@sebastianahlman/boids": "workspace:*",
     "@sebastianahlman/content": "workspace:*",
+    "@sebastianahlman/maze": "workspace:*",
     "@sebastianahlman/terrain": "workspace:*",
     "@sebastianahlman/verlet": "workspace:*",
     "astro": "7.4.14",
