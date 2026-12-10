@@ -268,12 +268,12 @@ const orbit: Project[] = [
 const english: SiteContent = {
   name: "Sebastian Ahlman",
   intro:
-    "Industrial engineering and management student and fullstack developer",
-  hero: "Industrial engineering @ Linköping University",
-  role: "Year 1 student and fullstack developer",
+    "First-year M.Sc. student in Industrial Engineering and Management @ LiU | Fullstack developer",
+  hero: "First-year M.Sc. student in Industrial Engineering and Management @ LiU",
+  role: "Fullstack developer",
   builds: "I build",
   description:
-    "Industrial engineering @ Linköping University. Year 1 student and fullstack developer.",
+    "First-year M.Sc. student in Industrial Engineering and Management @ LiU | Fullstack developer",
   portraitAlt: "Illustrated portrait of Sebastian Ahlman at a desk",
   skip: "Skip to content",
   navLabel: "Site",
@@ -286,7 +286,7 @@ const english: SiteContent = {
   cvDownloadLabel: "Download CV, PDF",
   downloadPdf: "Download PDF",
   contactLabel: "Contact",
-  devWorkLabel: "See my development work → hawaiidev.sh",
+  devWorkLabel: "Projects and development work",
   allProjectsLabel: "All projects →",
   headings: {
     about: "About",
@@ -619,12 +619,13 @@ const english: SiteContent = {
 
 const swedish: SiteContent = {
   name: "Sebastian Ahlman",
-  intro: "Student inom industriell ekonomi och fullstackutvecklare",
-  hero: "Industriell ekonomi @ Linköpings universitet",
-  role: "Student år 1 och fullstackutvecklare",
+  intro:
+    "År 1 civilingenjör industriell ekonomi @ LiU | Fullstackutvecklare",
+  hero: "År 1 civilingenjör industriell ekonomi @ LiU",
+  role: "Fullstackutvecklare",
   builds: "Jag bygger",
   description:
-    "Industriell ekonomi @ Linköpings universitet. Student år 1 och fullstackutvecklare.",
+    "År 1 civilingenjör industriell ekonomi @ LiU | Fullstackutvecklare",
   portraitAlt: "Illustrerat porträtt av Sebastian Ahlman vid ett skrivbord",
   skip: "Hoppa till innehållet",
   navLabel: "Webbplats",
@@ -637,7 +638,7 @@ const swedish: SiteContent = {
   cvDownloadLabel: "Ladda ner CV, PDF",
   downloadPdf: "Ladda ner PDF",
   contactLabel: "Kontakt",
-  devWorkLabel: "Se mitt utvecklingsarbete → hawaiidev.sh",
+  devWorkLabel: "Projekt och utvecklingsarbete",
   allProjectsLabel: "Alla projekt →",
   headings: {
     about: "Om",

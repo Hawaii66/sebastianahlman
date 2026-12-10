@@ -19,7 +19,7 @@ const IMAGE_ASPECT = 341 / 478;
 const CARD_H = 3.3;
 const CARD_W = CARD_H * IMAGE_ASPECT;
 const GAP = 0.42;
-const EDGE = 1.45;
+const EDGE = 0.95;
 /** Slight overlap so abutting tiles don't leave hairline gaps. */
 const TILE_OVERLAP = 1.02;
 
@@ -245,15 +245,17 @@ export default function DisintegratingGallery({ images, label }: Props) {
 
           const outward = worldX < 0 ? -1 : 1;
           const scatter = EDGE * edge;
-          const opacity = 1 - edge;
+          // Stay fully invisible until well into the band, then fade in quickly.
+          const appear = THREE.MathUtils.clamp(1 - edge / 0.42, 0, 1);
+          const opacity = appear * appear;
           mesh.visible = opacity > 0.02;
           mesh.position.set(
-            baseX + outward * (0.35 + seed * 1.15) * scatter,
+            baseX + outward * (0.28 + seed * 0.9) * scatter,
             // Bias scatter downward so shards don't climb over the badges.
-            baseY + ((seed2 - 0.5) * 0.85 - 0.35) * scatter,
-            edge * 0.2,
+            baseY + ((seed2 - 0.5) * 0.7 - 0.28) * scatter,
+            edge * 0.14,
           );
-          mesh.rotation.z = (seed - 0.5) * 0.55 * edge;
+          mesh.rotation.z = (seed - 0.5) * 0.4 * edge;
           (mesh.material as THREE.MeshBasicMaterial).opacity = opacity;
         }
 
@@ -347,7 +349,6 @@ export default function DisintegratingGallery({ images, label }: Props) {
       tabIndex={0}
     >
       <canvas ref={canvasRef} className="disintegrate-gallery-canvas" />
-      <p className="disintegrate-gallery-hint">Drag to scroll</p>
     </section>
   );
 }

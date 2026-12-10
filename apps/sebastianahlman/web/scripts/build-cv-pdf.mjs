@@ -22,9 +22,9 @@ const directory = dirname(fileURLToPath(import.meta.url));
 const output = resolve(directory, "../public/cv.pdf");
 
 const ink = "#1c1915";
-const muted = "#5c564e";
-const accent = "#1e4d5a";
-const line = "#ddd6c8";
+const muted = "#52525b";
+const accent = "#e05a2b";
+const line = "#e5e5e5";
 
 const doc = new PDFDocument({
   size: "A4",
