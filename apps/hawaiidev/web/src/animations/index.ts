@@ -144,8 +144,7 @@ export function initHeroMotion(root: ParentNode = document) {
   if (prefersReducedMotion()) return () => {};
 
   const copy = root.querySelector<HTMLElement>(".hero-copy");
-  const label = root.querySelector<HTMLElement>(".hero-art-label");
-  const plane = root.querySelector<HTMLElement>(".hero-art-plane");
+  const art = root.querySelector<HTMLElement>(".hero-art");
   const tweens: gsap.core.Tween[] = [];
 
   if (copy) {
@@ -160,28 +159,14 @@ export function initHeroMotion(root: ParentNode = document) {
     );
   }
 
-  if (label) {
-    gsap.set(label, { opacity: 0 });
+  if (art) {
+    gsap.set(art, { opacity: 0 });
     tweens.push(
-      gsap.to(label, {
+      gsap.to(art, {
         opacity: 1,
         duration: 0.9,
         delay: 0.18,
         ease: "power1.out",
-      }),
-    );
-  }
-
-  if (plane) {
-    tweens.push(
-      gsap.to(plane, {
-        scale: 1.06,
-        xPercent: -1.5,
-        yPercent: 1,
-        duration: 12,
-        ease: "sine.inOut",
-        yoyo: true,
-        repeat: -1,
       }),
     );
   }
