@@ -12,6 +12,7 @@
     "@astrojs/react": "7.1.9",
     "@fontsource-variable/space-grotesk": "5.2.8",
     "@sebastianahlman/boids": "workspace:*",
+    "@sebastianahlman/content": "workspace:*",
     "@sebastianahlman/terrain": "workspace:*",
     "@sebastianahlman/verlet": "workspace:*",
     "astro": "7.4.14",
