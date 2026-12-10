@@ -112,7 +112,7 @@ doc
   .font("Times-Roman")
   .fontSize(11)
   .fillColor(ink)
-  .text(certificates.join(", "), { width });
+  .text(certificates.map((item) => item.label ?? item).join(", "), { width });
 
 heading("Languages");
 doc

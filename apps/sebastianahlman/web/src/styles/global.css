@@ -1,6 +1,7 @@
 @import "@fontsource-variable/newsreader/wght.css";
 @import "@fontsource-variable/newsreader/wght-italic.css";
 @import "@fontsource-variable/source-sans-3/wght.css";
+@import "./beyond-bento.css";
 
 :root {
   --paper: #f3efe6;
@@ -91,24 +92,9 @@ main,
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
+  justify-content: flex-end;
   gap: 0.35rem 1.25rem;
   padding: 0.9rem 0;
-}
-
-.wordmark {
-  color: var(--ink);
-  font-family: var(--serif);
-  font-size: 1.3rem;
-  font-weight: 550;
-  letter-spacing: -0.02em;
-  text-decoration: none;
-}
-
-.header-intro {
-  flex: 1 1 16rem;
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.98rem;
 }
 
 .header-nav {
@@ -116,7 +102,6 @@ main,
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.35rem 1rem;
-  margin-left: auto;
 }
 
 .lang-toggle {
@@ -457,6 +442,19 @@ a.feature:hover h3 {
   line-height: 1.35;
 }
 
+.column-label {
+  margin: 1.25rem 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.column-label:first-of-type {
+  margin-top: 0;
+}
+
 .site-footer {
   display: flex;
   flex-wrap: wrap;
@@ -490,6 +488,7 @@ a.feature:hover h3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1.75rem;
   }
+
 }
 
 @media print {
