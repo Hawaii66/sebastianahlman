@@ -1,8 +1,10 @@
 ---
-import type { SiteContent } from "../data/site";
+import { experienceTimeline, type SiteContent } from "../data/site";
 import BuildOrbit from "./BuildOrbit.tsx";
-import Experience from "./Experience.astro";
+import ExperienceTimeline from "./ExperienceTimeline.tsx";
+import Beyond from "./Beyond.astro";
 import Feature from "./Feature.astro";
+import SkillsBento from "./SkillsBento.tsx";
 
 interface Props {
   page: SiteContent;
@@ -17,15 +19,17 @@ const { page } = Astro.props;
       <div class="hero-name-row">
         <h1 id="hero-name" class="hero-name">{page.name}</h1>
       </div>
+      <a class="hero-email" href={`mailto:${page.email}`}>{page.email}</a>
       <hr class="hero-divider" />
       <div>
         <p class="hero-program">{page.hero}</p>
         <p class="hero-role">{page.role}</p>
       </div>
       <div class="actions">
-        <a class="button primary" href="/cv">{page.cvLabel}</a>
-        <a class="button secondary" href="#contact">{page.contactLabel}</a>
-        <a class="button secondary" href={page.hawaiidev}>{page.devWorkLabel}</a>
+        <div class="action-with-note">
+          <a class="button primary" href={page.hawaiidev}>{page.hawaiidevLabel}</a>
+          <p class="action-note">{page.devWorkLabel}</p>
+        </div>
       </div>
     </div>
     <BuildOrbit
@@ -63,29 +67,7 @@ const { page } = Astro.props;
 
 <section id="experience" aria-labelledby="experience-heading">
   <h2 id="experience-heading">{page.headings.experience}</h2>
-  <div class="columns">
-    <Experience
-      heading={page.headings.technical}
-      roles={page.experience.technical}
-    />
-    <Experience heading={page.headings.other} roles={page.experience.other} />
-  </div>
-</section>
-
-<section id="projects" aria-labelledby="projects-heading">
-  <h2 id="projects-heading">{page.headings.projects}</h2>
-  <ul class="projects">
-    {
-      page.projects.map((project) => (
-        <li>
-          <a class="project" href={project.href} rel="noreferrer">
-            <strong>{project.name}</strong>
-            <span>{project.line}</span>
-          </a>
-        </li>
-      ))
-    }
-  </ul>
+  <ExperienceTimeline client:load entries={experienceTimeline(page)} />
   <p class="more">
     <a href={page.projectsIndex} rel="noreferrer">{page.allProjectsLabel}</a>
   </p>
@@ -93,7 +75,7 @@ const { page } = Astro.props;
 
 <section id="skills" aria-labelledby="skills-heading">
   <h2 id="skills-heading">{page.headings.skills}</h2>
-  <p class="skills">{page.skills}</p>
+  <SkillsBento client:load bento={page.skillBento} />
 </section>
 
 <section id="education" aria-labelledby="education-heading">
@@ -110,27 +92,4 @@ const { page } = Astro.props;
   </ul>
 </section>
 
-<section id="looking" aria-labelledby="looking-heading">
-  <h2 id="looking-heading">{page.headings.looking}</h2>
-  <p class="line">{page.lookingFor}</p>
-</section>
-
-<section id="outside" aria-labelledby="outside-heading">
-  <h2 id="outside-heading">{page.headings.outside}</h2>
-  <p class="line">{page.outside}</p>
-</section>
-
-<section id="certificates" aria-labelledby="certificates-heading">
-  <h2 id="certificates-heading">{page.headings.certificates}</h2>
-  <ul class="plain-list">
-    {page.certificates.map((item) => <li>{item}</li>)}
-  </ul>
-</section>
-
-<section id="contact" aria-labelledby="contact-heading">
-  <h2 id="contact-heading">{page.headings.contact}</h2>
-  <ul class="plain-list">
-    <li><a href={`mailto:${page.email}`}>{page.email}</a></li>
-    <li><a href={page.github} rel="noreferrer">{page.githubLabel}</a></li>
-  </ul>
-</section>
+<Beyond page={page} />

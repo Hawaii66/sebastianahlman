@@ -1,0 +1,140 @@
+.beyond {
+  --beyond-card: #f4f4f5;
+  --beyond-ink: var(--ink);
+  --beyond-muted: var(--muted);
+  --beyond-accent: var(--accent);
+  margin-inline: calc(50% - 50vw);
+  width: 100vw;
+  padding: 1.75rem max(1.25rem, calc((100vw - var(--content)) / 2)) 2rem;
+  border-bottom: 0 !important;
+  background: transparent;
+  color: var(--ink);
+  overflow-x: clip;
+}
+
+.beyond-inner {
+  width: min(var(--content), 100%);
+  margin-inline: auto;
+}
+
+.beyond-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 1.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.beyond h2 {
+  margin: 0;
+  color: var(--ink);
+}
+
+.beyond-tagline {
+  margin: 0;
+  color: var(--beyond-muted);
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  font-style: italic;
+}
+
+.beyond-scroll {
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  margin: 0 0 1.75rem;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 8%,
+    #000 92%,
+    transparent
+  );
+}
+
+.beyond-badges {
+  display: flex;
+  width: max-content;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0.15rem 0;
+  list-style: none;
+  animation: beyond-marquee 28s linear infinite;
+}
+
+.beyond-scroll:hover .beyond-badges {
+  animation-play-state: paused;
+}
+
+.beyond-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.8rem 0.4rem 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.88rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.beyond-badge-icon {
+  display: grid;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  flex: 0 0 auto;
+  font-size: 1rem;
+}
+
+.beyond-badge-image {
+  display: block;
+  width: 1.55rem;
+  height: 1.55rem;
+  flex: 0 0 auto;
+  object-fit: contain;
+  background: transparent;
+}
+
+.beyond-badge-label {
+  font-weight: 550;
+}
+
+@keyframes beyond-marquee {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beyond-scroll {
+    overflow-x: auto;
+    mask-image: none;
+  }
+
+  .beyond-badges {
+    animation: none;
+  }
+}
+
+@media print {
+  .beyond {
+    margin: 0;
+    width: auto;
+    padding: 0;
+    background: white;
+    color: inherit;
+  }
+
+  .beyond-tagline,
+  .beyond-scroll {
+    display: none;
+  }
+}

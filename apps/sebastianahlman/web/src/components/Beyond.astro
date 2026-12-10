@@ -1,0 +1,49 @@
+---
+import type { SiteContent } from "../data/site";
+
+interface Props {
+  page: SiteContent;
+}
+
+const { page } = Astro.props;
+const badgeLoop = [...page.outsideBadges, ...page.outsideBadges];
+---
+
+<section id="beyond" class="beyond" aria-labelledby="beyond-heading">
+  <div class="beyond-inner">
+    <div class="beyond-head">
+      <h2 id="beyond-heading">{page.headings.beyond}</h2>
+    </div>
+
+    <div class="beyond-scroll" aria-label={page.headings.outside}>
+      <ul class="beyond-badges">
+        {
+          badgeLoop.map((badge, index) => (
+            <li
+              class="beyond-badge"
+              aria-hidden={index >= page.outsideBadges.length ? "true" : undefined}
+            >
+              {badge.image ? (
+                <img
+                  class="beyond-badge-image"
+                  src={badge.image}
+                  alt={
+                    index >= page.outsideBadges.length ? "" : (badge.imageAlt ?? "")
+                  }
+                  width="48"
+                  height="48"
+                  loading="lazy"
+                />
+              ) : (
+                <span class="beyond-badge-icon" aria-hidden="true">
+                  {badge.icon}
+                </span>
+              )}
+              <span class="beyond-badge-label">{badge.label}</span>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </div>
+</section>
