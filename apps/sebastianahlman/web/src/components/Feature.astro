@@ -2,7 +2,7 @@
 interface Props {
   title: string;
   line: string;
-  image: string;
+  image?: string;
   imageAlt: string;
   mark?: boolean;
   href?: string;
@@ -10,17 +10,22 @@ interface Props {
 
 const { title, line, image, imageAlt, mark, href } = Astro.props;
 const Tag = href ? "a" : "div";
+const hasImage = Boolean(image);
 ---
 
 <Tag class="feature" {...href ? { href, rel: "noreferrer" } : {}}>
   <div class="feature-stage">
     {
-      mark ? (
-        <img class="feature-mark" src={image} alt={imageAlt} />
+      hasImage ? (
+        mark ? (
+          <img class="feature-mark" src={image} alt={imageAlt} />
+        ) : (
+          <div class="feature-screen">
+            <img src={image} alt={imageAlt} />
+          </div>
+        )
       ) : (
-        <div class="feature-screen">
-          <img src={image} alt={imageAlt} />
-        </div>
+        <div class="feature-screen feature-screen-empty" aria-hidden="true"></div>
       )
     }
   </div>
