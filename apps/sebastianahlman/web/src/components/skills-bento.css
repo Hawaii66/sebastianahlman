@@ -7,54 +7,28 @@
   grid-template-columns: 1fr;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .skills-bento .skills-cell:not(.skills-cell--center) {
+    visibility: hidden;
+  }
+}
+
 .skills-cell {
-  --skills-tint: #5c564e;
+  --skills-tint: var(--accent);
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
   min-height: 0;
   padding: 1.05rem 1.1rem 1.15rem;
-  border: 1px solid color-mix(in srgb, var(--skills-tint) 42%, var(--line));
+  border: 1px solid var(--line);
   border-radius: 1.15rem;
   background: transparent;
-  box-shadow: 0 0.55rem 1.35rem rgb(28 25 21 / 6%);
-}
-
-.skills-cell--languages {
-  --skills-tint: #b45309;
-}
-
-.skills-cell--frontend {
-  --skills-tint: #ea580c;
-}
-
-.skills-cell--mobile {
-  --skills-tint: #0d9488;
-}
-
-.skills-cell--backend {
-  --skills-tint: #1e3a8a;
-}
-
-.skills-cell--data {
-  --skills-tint: #0369a1;
-}
-
-.skills-cell--cloud {
-  --skills-tint: #0f766e;
-}
-
-.skills-cell--services {
-  --skills-tint: #be185d;
-}
-
-.skills-cell--tools {
-  --skills-tint: #7c3aed;
+  box-shadow: 0 0.45rem 1.15rem rgb(28 25 21 / 8%);
 }
 
 .skills-cell-title {
   margin: 0;
-  color: var(--skills-tint);
+  color: var(--accent);
   font-size: 0.78rem;
   font-weight: 650;
   letter-spacing: 0.08em;
@@ -108,10 +82,11 @@
 .skills-logo-mark {
   display: grid;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--skills-tint) 35%, var(--line));
+  border: 1px solid var(--line);
   border-radius: 0.35rem;
   background: transparent;
-  color: var(--skills-tint);
+  box-shadow: 0 0.15rem 0.4rem rgb(28 25 21 / 8%);
+  color: var(--accent);
   font-family: var(--serif);
   font-size: 0.72rem;
   font-weight: 550;
@@ -131,7 +106,7 @@
   padding: 1.5rem 1.25rem;
   border-color: var(--line);
   background: transparent;
-  box-shadow: 0 0.55rem 1.35rem rgb(28 25 21 / 5%);
+  box-shadow: 0 0.45rem 1.15rem rgb(28 25 21 / 8%);
   text-align: center;
 }
 

@@ -1,6 +1,5 @@
 ---
 import type { SiteContent } from "../data/site";
-import DisintegratingGallery from "./DisintegratingGallery.tsx";
 
 interface Props {
   page: SiteContent;
@@ -14,7 +13,6 @@ const badgeLoop = [...page.outsideBadges, ...page.outsideBadges];
   <div class="beyond-inner">
     <div class="beyond-head">
       <h2 id="beyond-heading">{page.headings.beyond}</h2>
-      <p class="beyond-tagline">{page.loveOfGame}</p>
     </div>
 
     <div class="beyond-scroll" aria-label={page.headings.outside}>
@@ -47,11 +45,5 @@ const badgeLoop = [...page.outsideBadges, ...page.outsideBadges];
         }
       </ul>
     </div>
-
-    <DisintegratingGallery
-      client:visible
-      images={page.displates}
-      label={page.galleryLabel}
-    />
   </div>
 </section>

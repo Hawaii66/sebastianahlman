@@ -16,8 +16,8 @@
 .timeline-track,
 .timeline-beam {
   position: absolute;
-  left: calc(0.1rem + 0.36rem - 1px);
-  width: 2px;
+  left: calc(0.1rem + 0.36rem - 2px);
+  width: 4px;
   pointer-events: none;
 }
 
@@ -31,10 +31,11 @@
   top: var(--beam-top, 0.64rem);
   height: var(--beam-height, 0px);
   background: linear-gradient(
-    to top,
-    var(--accent),
-    color-mix(in srgb, var(--accent) 40%, transparent) 2.75rem,
-    transparent 6.5rem
+    to bottom,
+    var(--accent) 0%,
+    var(--accent) calc(100% - 2.75rem),
+    color-mix(in srgb, var(--accent) 35%, transparent) calc(100% - 0.85rem),
+    transparent 100%
   );
 }
 
@@ -43,7 +44,7 @@
   padding: 0 0 2.25rem 2rem;
   opacity: 0.45;
   transition: opacity 180ms ease;
-  scroll-margin-top: 5.5rem;
+  scroll-margin-top: 1.5rem;
 }
 
 .timeline-item.is-active,
@@ -58,7 +59,7 @@
   left: 0.1rem;
   width: 0.72rem;
   height: 0.72rem;
-  border: 2px solid var(--line);
+  border: 3px solid var(--line);
   border-radius: 50%;
   background: var(--paper);
 }
@@ -75,7 +76,7 @@
   font-weight: 650;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  scroll-margin-top: 5.5rem;
+  scroll-margin-top: 1.5rem;
 }
 
 .timeline-stage {
@@ -86,7 +87,7 @@
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 1.15rem;
-  background: #ebe6dc;
+  background: #f4f4f5;
 }
 
 .timeline-stage img {
@@ -145,7 +146,7 @@ a.timeline-title:hover {
   .experience-visual {
     display: block;
     position: sticky;
-    top: 6rem;
+    top: 1.5rem;
   }
 
   .experience-visual .timeline-stage {

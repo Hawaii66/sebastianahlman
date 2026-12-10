@@ -1,12 +1,12 @@
 .beyond {
-  --beyond-card: #f7f4ee;
-  --beyond-ink: #141820;
-  --beyond-muted: #5b6472;
-  --beyond-accent: #ff6a2a;
+  --beyond-card: #f4f4f5;
+  --beyond-ink: var(--ink);
+  --beyond-muted: var(--muted);
+  --beyond-accent: var(--accent);
   margin-inline: calc(50% - 50vw);
   width: 100vw;
   padding: 1.75rem max(1.25rem, calc((100vw - var(--content)) / 2)) 2rem;
-  border-bottom: 0;
+  border-bottom: 0 !important;
   background: transparent;
   color: var(--ink);
   overflow-x: clip;
@@ -134,8 +134,7 @@
   }
 
   .beyond-tagline,
-  .beyond-scroll,
-  .disintegrate-gallery {
+  .beyond-scroll {
     display: none;
   }
 }

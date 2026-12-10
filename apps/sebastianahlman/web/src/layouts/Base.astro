@@ -9,9 +9,15 @@ interface Props {
   title: string;
   description: string;
   showLanguageSwitch?: boolean;
+  showLoveMarquee?: boolean;
 }
 
-const { title, description, showLanguageSwitch = false } = Astro.props;
+const {
+  title,
+  description,
+  showLanguageSwitch = false,
+  showLoveMarquee = false,
+} = Astro.props;
 const lang: Locale = Astro.currentLocale === "sv" ? "sv" : "en";
 const page = content[lang];
 const other: Locale = lang === "sv" ? "en" : "sv";
@@ -28,7 +34,7 @@ const image = new URL("/portrait.png", Astro.site);
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <meta name="theme-color" content="#f3efe6" />
+    <meta name="theme-color" content="#ffffff" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
@@ -51,13 +57,11 @@ const image = new URL("/portrait.png", Astro.site);
   <body>
     <a class="skip" href="#content">{page.skip}</a>
     <Header
-      page={page}
-      homeHref={getRelativeLocaleUrl(lang)}
       languageSwitch={
         showLanguageSwitch
           ? {
               href: getRelativeLocaleUrl(other),
-              label: other === "sv" ? "Svenska" : "English",
+              label: other,
               hreflang: other,
             }
           : undefined
@@ -66,6 +70,6 @@ const image = new URL("/portrait.png", Astro.site);
     <main id="content">
       <slot />
     </main>
-    <Footer page={page} />
+    <Footer page={page} showMarquee={showLoveMarquee} />
   </body>
 </html>
