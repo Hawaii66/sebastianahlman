@@ -16,6 +16,7 @@ function Options(
       separation: { ...steering.separation },
       alignment: { ...steering.alignment },
       cohesion: { ...steering.cohesion },
+      avoid: { ...steering.avoid },
       bounds: { ...steering.bounds },
       level: steering.level,
       maxSpeed: steering.maxSpeed,
@@ -26,9 +27,10 @@ function Options(
 }
 
 const Flock: SteeringConfig = {
-  separation: { weight: 1.5, radius: 8 },
+  separation: { weight: 1.7, radius: 10 },
   alignment: { weight: 1.05, radius: 18 },
   cohesion: { weight: 0.9, radius: 22 },
+  avoid: { weight: 1.8, radius: 22 },
   bounds: { weight: 2.4, margin: 12 },
   level: 1,
   maxSpeed: 16,

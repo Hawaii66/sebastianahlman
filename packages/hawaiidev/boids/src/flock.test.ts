@@ -18,6 +18,7 @@ function Rules(patch?: Partial<SteeringConfig>): SteeringConfig {
     separation: { weight: 0, radius: 0 },
     alignment: { weight: 0, radius: 0 },
     cohesion: { weight: 0, radius: 0 },
+    avoid: { weight: 0, radius: 0 },
     bounds: { weight: 0, margin: 0 },
     level: 0,
     maxSpeed: 8,
@@ -80,6 +81,18 @@ describe("CreateFlock", () => {
     const b = CreateFlock(options);
     expect(a.boids[0]?.position).toEqual(b.boids[0]?.position);
     expect(a.boids[0]?.velocity).toEqual(b.boids[0]?.velocity);
+  });
+
+  it("assigns contiguous families from families counts", () => {
+    const flock = CreateFlock({
+      size: Volume,
+      count: 0,
+      families: [2, 3, 1],
+      seed: "families",
+      steering: Rules(),
+    });
+    expect(flock.boids).toHaveLength(6);
+    expect(flock.boids.map((b) => b.family)).toEqual([0, 0, 1, 1, 1, 2]);
   });
 });
 
@@ -155,6 +168,94 @@ describe("StepFlock", () => {
       StepFlock(flock, 1 / 60);
     }
     expect(Distance(flock)).toBeLessThan(before - 5);
+  });
+
+  it("pushes other families apart", () => {
+    const flock = CreateFlock({
+      size: Volume,
+      count: 0,
+      families: [1, 1],
+      seed: "avoid",
+      steering: Rules({
+        avoid: { weight: 2, radius: 20 },
+        maxSpeed: 8,
+        maxForce: 6,
+      }),
+    });
+    const a = flock.boids[0];
+    const b = flock.boids[1];
+    if (!a || !b) {
+      throw new Error("expected two boids");
+    }
+    a.position = { x: 40, y: 40, z: 40 };
+    b.position = { x: 42, y: 40, z: 40 };
+    a.velocity = { x: 0, y: 0, z: 0 };
+    b.velocity = { x: 0, y: 0, z: 0 };
+
+    const before = Distance(flock);
+    for (let i = 0; i < 30; i++) {
+      StepFlock(flock, 1 / 60);
+    }
+    expect(Distance(flock)).toBeGreaterThan(before + 1);
+  });
+
+  it("still aligns within a family", () => {
+    const flock = CreateFlock({
+      size: Volume,
+      count: 0,
+      families: [2],
+      seed: "same-align",
+      steering: Rules({
+        alignment: { weight: 1, radius: 20 },
+        maxSpeed: 8,
+        maxForce: 4,
+      }),
+    });
+    const a = flock.boids[0];
+    const b = flock.boids[1];
+    if (!a || !b) {
+      throw new Error("expected two boids");
+    }
+    a.position = { x: 40, y: 40, z: 40 };
+    b.position = { x: 42, y: 40, z: 40 };
+    a.velocity = { x: 8, y: 0, z: 0 };
+    b.velocity = { x: 0, y: 8, z: 0 };
+
+    const before = HeadingDot(flock);
+    for (let i = 0; i < 90; i++) {
+      StepFlock(flock, 1 / 60);
+    }
+    expect(HeadingDot(flock)).toBeGreaterThan(before + 0.2);
+  });
+
+  it("ignores alignment from another family", () => {
+    const flock = CreateFlock({
+      size: Volume,
+      count: 0,
+      families: [1, 1],
+      seed: "cross-align",
+      steering: Rules({
+        alignment: { weight: 1, radius: 20 },
+        maxSpeed: 8,
+        maxForce: 4,
+        minSpeed: 8,
+      }),
+    });
+    const a = flock.boids[0];
+    const b = flock.boids[1];
+    if (!a || !b) {
+      throw new Error("expected two boids");
+    }
+    a.position = { x: 40, y: 40, z: 40 };
+    b.position = { x: 42, y: 40, z: 40 };
+    a.velocity = { x: 8, y: 0, z: 0 };
+    b.velocity = { x: 0, y: 8, z: 0 };
+
+    const before = HeadingDot(flock);
+    for (let i = 0; i < 90; i++) {
+      StepFlock(flock, 1 / 60);
+    }
+    expect(HeadingDot(flock)).toBeLessThan(before + 0.05);
   });
 
   it("turns around before leaving the volume", () => {
@@ -317,6 +418,8 @@ describe("steering cycle", () => {
       scattered.alignment.weight,
     );
     expect(scattered.cohesion.weight).toBeLessThan(aligned.cohesion.weight);
+    expect(aligned.avoid).toEqual(base.avoid);
+    expect(scattered.avoid).toEqual(base.avoid);
   });
 
   it("swaps align and scatter more often than it lands", () => {
