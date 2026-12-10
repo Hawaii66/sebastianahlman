@@ -50,6 +50,10 @@ describe("MaxBalls", () => {
   it("caps a 100 square of radius 1.25 at 95% of a full square pack", () => {
     expect(MaxBalls(100, 1.25)).toBe(1520);
   });
+
+  it("packs a rectangle by width and height", () => {
+    expect(MaxBalls(200, 100, 1.25)).toBe(3040);
+  });
 });
 
 describe("StartBalls", () => {
@@ -74,6 +78,29 @@ describe("SimulateBalls", () => {
         expect(x).toBeLessThanOrEqual(size - limit + 0.05);
         expect(y).toBeGreaterThanOrEqual(limit - 0.05);
         expect(y).toBeLessThanOrEqual(size - limit + 0.05);
+      }
+    }
+  });
+
+  it("keeps every ball inside a rectangle", () => {
+    const options: BallOptions = {
+      ...Pack,
+      width: 96,
+      height: 48,
+      size: undefined,
+    };
+    const animation = Run(Solid(20, 20, 20), options);
+    const limit = options.radius ?? 0;
+    expect(animation.width).toBe(96);
+    expect(animation.height).toBe(48);
+    for (const frame of animation.frames) {
+      for (let i = 0; i < frame.count; i++) {
+        const x = frame.positions[i * 2] ?? 0;
+        const y = frame.positions[i * 2 + 1] ?? 0;
+        expect(x).toBeGreaterThanOrEqual(limit - 0.05);
+        expect(x).toBeLessThanOrEqual(96 - limit + 0.05);
+        expect(y).toBeGreaterThanOrEqual(limit - 0.05);
+        expect(y).toBeLessThanOrEqual(48 - limit + 0.05);
       }
     }
   });

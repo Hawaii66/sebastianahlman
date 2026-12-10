@@ -6,4 +6,9 @@ export default defineConfig({
   output: "static",
   integrations: [react()],
   server: { port: 4322 },
+  vite: {
+    ssr: {
+      noExternal: ["gsap"],
+    },
+  },
 });

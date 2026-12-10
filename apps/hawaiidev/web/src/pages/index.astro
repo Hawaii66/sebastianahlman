@@ -1,23 +1,144 @@
 ---
-import Scenes from "../components/Scenes";
+import BrandBalls from "../components/BrandBalls";
+import ProjectsRail from "../components/ProjectsRail";
+import SiteAnimations from "../components/SiteAnimations";
+import SkillsBento from "../components/SkillsBento";
+import TerrainScene from "../components/TerrainScene";
+import { projects, site, skillBento } from "../data/site";
+import "../styles/global.css";
 ---
 
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>hawaiidev</title>
-    <style is:global>
-      html,
-      body {
-        margin: 0;
-        height: 100%;
-        overflow: hidden;
-        background: #111111;
-      }
-    </style>
+    <meta name="description" content={`${site.name} — ${site.tagline}`} />
+    <title>{site.brandAt}{site.brand}</title>
   </head>
   <body>
-    <Scenes client:only="react" />
+    <SiteAnimations client:only="react" />
+    <main class="site-main">
+      <section class="hero snap-panel" aria-label="Introduction">
+        <div class="hero-copy">
+          <p class="hero-brand">
+            <span class="hero-brand-at">{site.brandAt}</span>{site.brand}
+          </p>
+          <h1 class="hero-name">{site.name}</h1>
+          <p class="hero-tagline">{site.tagline}</p>
+          <nav class="hero-links" aria-label="Links">
+            <a href={site.github}>GitHub</a>
+            <a href={`mailto:${site.email}`}>Contact</a>
+            <a href={site.personal}>sebastianahlman.se</a>
+          </nav>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="hero-art-plane"></div>
+          <p class="hero-art-label">Image / art soon</p>
+        </div>
+      </section>
+
+      <section class="terrain snap-panel" aria-labelledby="terrain-heading">
+        <header class="terrain-header">
+          <h2 id="terrain-heading">{site.terrain.title}</h2>
+          <p class="terrain-line">{site.terrain.line}</p>
+        </header>
+        <TerrainScene client:only="react" />
+        <div class="terrain-pan" aria-hidden="true">
+          <svg
+            class="terrain-pan-icon"
+            viewBox="0 0 96 56"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M18 28H8M8 28L14 22M8 28L14 34"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"></path>
+            <path
+              d="M78 28H88M88 28L82 22M88 28L82 34"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"></path>
+            <path
+              d="M48 12V6M48 6L42 12M48 6L54 12"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"></path>
+            <path
+              d="M48 44V50M48 50L42 44M48 50L54 44"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"></path>
+            <circle
+              cx="48"
+              cy="28"
+              r="9"
+              stroke="currentColor"
+              stroke-width="1.6"></circle>
+            <circle cx="48" cy="28" r="2.2" fill="currentColor"></circle>
+            <path
+              d="M38 20C34 24 34 32 38 36"
+              stroke="currentColor"
+              stroke-width="1.4"
+              stroke-linecap="round"
+              opacity="0.55"></path>
+            <path
+              d="M58 20C62 24 62 32 58 36"
+              stroke="currentColor"
+              stroke-width="1.4"
+              stroke-linecap="round"
+              opacity="0.55"></path>
+          </svg>
+        </div>
+      </section>
+
+      <ProjectsRail
+        client:load
+        projects={projects}
+        heading={site.projectsHeading}
+        readMoreLabel={site.readMoreLabel}
+        visitLabel={site.visitLabel}
+      />
+
+      <section class="balls snap-panel" aria-labelledby="balls-heading">
+        <header class="balls-header">
+          <h2 id="balls-heading">{site.balls.title}</h2>
+          <p class="balls-line">{site.balls.line}</p>
+        </header>
+        <BrandBalls client:load />
+      </section>
+
+      <section
+        class="section stack-section snap-panel"
+        aria-labelledby="stack-heading"
+      >
+        <div class="section-inner">
+          <h2 class="section-heading" id="stack-heading">
+            {site.stackHeading}
+          </h2>
+          <SkillsBento client:load bento={skillBento} />
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="site-footer-box">
+        <div class="site-footer-inner">
+          <span class="site-footer-name">
+            <span class="site-footer-at">{site.brandAt}</span>{site.brand}
+          </span>
+          <nav class="site-footer-links" aria-label="Footer">
+            <a href={`mailto:${site.email}`}>{site.email}</a>
+            <a href={site.github}>GitHub</a>
+            <a href={site.personal}>sebastianahlman.se</a>
+          </nav>
+        </div>
+      </div>
+    </footer>
   </body>
 </html>

@@ -3,7 +3,6 @@ import {
   CreateFlock,
   DefaultCycle,
   type Flock,
-  FlockPhase,
   StepFlock,
 } from "@sebastianahlman/boids";
 import {
@@ -15,7 +14,7 @@ import {
   TerrainConfigs,
   type WaterWaves,
 } from "@sebastianahlman/terrain";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import {
   AmbientLight,
   BufferGeometry,
@@ -27,6 +26,7 @@ import {
   InstancedMesh,
   Mesh,
   MeshLambertMaterial,
+  Color,
   Object3D,
   PerspectiveCamera,
   Scene,
@@ -50,14 +50,25 @@ const MapEdgeColor = "#808080";
 const FlightHeadroom = 10;
 const CruiseHeadroom = 2;
 const FlockCount = 300;
-const FlockMaxSpeed = 9;
-const FlockMinSpeed = 3.5;
+const FlockMaxSpeed = 16;
+const FlockMinSpeed = 7;
 const EdgeMargin = 48;
 const EdgeWeight = 5;
 const Horizontal = 0.2;
 const BirdDummy = new Object3D();
 const BirdHeading = new Vector3();
 const BirdForward = new Vector3(0, 0, 1);
+const BirdTint = new Color();
+const BirdPalette = [
+  0xffb14a, // amber
+  0xf59e6c, // coral
+  0xe8c35a, // gold
+  0xd4a373, // sand
+  0xc9a66b, // khaki
+  0xff9f6b, // peach
+  0xe0a878, // soft bronze
+  0xf0c27a, // light honey
+] as const;
 
 type Bounds = {
   center: Vector3;
@@ -124,12 +135,24 @@ function birdGeometry(): ConeGeometry {
 function createBirds(count: number): InstancedMesh {
   const mesh = new InstancedMesh(
     birdGeometry(),
-    new MeshLambertMaterial({ color: 0xffb14a }),
+    new MeshLambertMaterial({ color: 0xffffff }),
     Math.max(count, 1),
   );
   mesh.count = count;
   mesh.frustumCulled = false;
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+  for (let i = 0; i < count; i++) {
+    const shade = BirdPalette[i % BirdPalette.length] ?? BirdPalette[0];
+    BirdTint.setHex(shade);
+    // Mild per-bird brightness jitter so repeats don't read as stripes.
+    const jitter = 0.9 + ((i * 17) % 21) / 100;
+    BirdTint.multiplyScalar(jitter);
+    mesh.setColorAt(i, BirdTint);
+  }
+  if (mesh.instanceColor) {
+    mesh.instanceColor.setUsage(DynamicDrawUsage);
+    mesh.instanceColor.needsUpdate = true;
+  }
   return mesh;
 }
 
@@ -171,25 +194,6 @@ function disposeBirds(mesh: InstancedMesh) {
     material.dispose();
   }
   mesh.removeFromParent();
-}
-
-function moodLabel(phase: ReturnType<typeof FlockPhase>): string {
-  if (phase === "scatter") {
-    return "Scattering";
-  }
-  if (phase === "land") {
-    return "Landing";
-  }
-  if (phase === "ground") {
-    return "Landed";
-  }
-  if (phase === "takeoff") {
-    return "Taking off";
-  }
-  if (phase === "shift") {
-    return "Shifting";
-  }
-  return "Aligning";
 }
 
 function terrainFor(type: string, seed: string): Terrain {
@@ -865,13 +869,6 @@ export default function TerrainScene() {
   const boundsRef = useRef<Bounds | null>(null);
   const renderRef = useRef<() => void>(() => {});
   const frameRef = useRef<(bounds: Bounds) => void>(() => {});
-  const [seed, setSeed] = useState(DefaultSeed);
-  const [type, setType] = useState(DefaultType);
-  const [mood, setMood] = useState("Aligning");
-  const publishMoodRef = useRef<(label: string) => void>(() => {});
-  publishMoodRef.current = (label) => {
-    setMood((current) => (current === label ? current : label));
-  };
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -922,7 +919,6 @@ export default function TerrainScene() {
 
     let animation = 0;
     let last = performance.now();
-    let shownAt = 0;
     const tick = (time: number) => {
       animation = requestAnimationFrame(tick);
       const dt = Math.min(0.05, (time - last) / 1000);
@@ -936,10 +932,6 @@ export default function TerrainScene() {
       if (flock && birds) {
         StepFlock(flock, dt);
         writeBirds(birds, flock);
-        if (flock.cycle && time - shownAt > 100) {
-          shownAt = time;
-          publishMoodRef.current(moodLabel(FlockPhase(flock)));
-        }
       }
       render();
     };
@@ -1072,8 +1064,8 @@ export default function TerrainScene() {
       return;
     }
 
-    const terrain = terrainFor(type, seed);
-    const waves = CreateWaterWaves(terrain, seed);
+    const terrain = terrainFor(DefaultType, DefaultSeed);
+    const waves = CreateWaterWaves(terrain, DefaultSeed);
     const next = terracedGeometry(terrain, waves.amplitudes);
     const previous = mesh.geometry;
     mesh.geometry = next;
@@ -1097,7 +1089,6 @@ export default function TerrainScene() {
     writeBirds(birds, flock);
     scene.add(birds);
     birdsRef.current = birds;
-    publishMoodRef.current(moodLabel(FlockPhase(flock)));
 
     const box = next.boundingBox;
     if (!box) {
@@ -1120,77 +1111,16 @@ export default function TerrainScene() {
         flockRef.current = null;
       }
     };
-  }, [seed, type]);
+  }, []);
 
   return (
     <div
       ref={mountRef}
       style={{
-        position: "fixed",
+        position: "absolute",
         inset: 0,
         background: "#111111",
       }}
-    >
-      <form
-        onSubmit={(event) => event.preventDefault()}
-        style={{
-          position: "absolute",
-          top: 16,
-          left: 16,
-          zIndex: 1,
-          display: "flex",
-          gap: 12,
-          padding: 12,
-          background: "rgba(0, 0, 0, 0.72)",
-          color: "#ffffff",
-          borderRadius: 8,
-        }}
-      >
-        <label style={fieldStyle}>
-          Seed
-          <input
-            value={seed}
-            onChange={(event) => setSeed(event.target.value)}
-            spellCheck={false}
-            style={controlStyle}
-          />
-        </label>
-        <label style={fieldStyle}>
-          Terrain
-          <select
-            value={type}
-            onChange={(event) => setType(event.target.value)}
-            style={controlStyle}
-          >
-            {TerrainConfigs.map((entry) => (
-              <option key={entry.key} value={entry.key}>
-                {entry.key}
-              </option>
-            ))}
-          </select>
-        </label>
-        <span style={fieldStyle}>
-          Flock
-          <span>{mood}</span>
-        </span>
-      </form>
-    </div>
+    />
   );
 }
-
-const fieldStyle = {
-  display: "flex",
-  flexDirection: "column",
-  gap: 4,
-  font: "13px/1.2 system-ui, sans-serif",
-} as const;
-
-const controlStyle = {
-  background: "#1a1a1a",
-  color: "#ffffff",
-  border: "1px solid #444444",
-  borderRadius: 4,
-  padding: "6px 8px",
-  font: "inherit",
-  minWidth: 140,
-} as const;
