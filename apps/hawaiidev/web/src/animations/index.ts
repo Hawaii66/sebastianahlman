@@ -1,6 +1,10 @@
 import { gsap } from "gsap";
 import { Observer } from "gsap/Observer";
 import { ScrollToPlugin } from "gsap/ScrollToPlugin";
+import {
+  skillsRevealHandleDelta,
+  skillsRevealPrepare,
+} from "./skills-reveal";
 
 let pluginsReady = false;
 
@@ -12,6 +16,12 @@ function ensurePlugins() {
 
 const SECTION_SELECTOR = ".snap-panel";
 const SCROLL_DURATION = 0.75;
+
+function isSkillsPanel(panel: HTMLElement | undefined) {
+  return Boolean(
+    panel?.classList.contains("stack-section") || panel?.id === "skills",
+  );
+}
 
 export function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -78,13 +88,16 @@ export function initSectionSnap(root: ParentNode = document) {
   const initial = centeredPanelIndex(panels());
   sectionSnapIndex = initial >= 0 ? initial : 0;
 
-  const goto = (index: number) => {
+  const goto = (index: number, delta: number) => {
     const list = panels();
     const target = list[index];
     if (!target) return false;
     locked = true;
     sectionSnapIndex = index;
     coolUntil = performance.now() + 520;
+    if (isSkillsPanel(target)) {
+      skillsRevealPrepare(delta > 0 ? "above" : "below");
+    }
     scrollToElement(target).eventCallback("onComplete", () => {
       locked = false;
       coolUntil = performance.now() + 280;
@@ -105,9 +118,15 @@ export function initSectionSnap(root: ParentNode = document) {
       sectionSnapIndex = centered;
     }
 
+    const current = list[sectionSnapIndex];
+    if (isSkillsPanel(current) && skillsRevealHandleDelta(delta)) {
+      coolUntil = performance.now() + 1750;
+      return true;
+    }
+
     const next = sectionSnapIndex + delta;
     if (next < 0 || next >= list.length) return true;
-    return goto(next);
+    return goto(next, delta);
   };
 
   const onWheel = (event: WheelEvent) => {

@@ -44,7 +44,11 @@ function Draw(
   }
 }
 
-export default function BrandBalls() {
+type BrandBallsProps = {
+  src?: string;
+};
+
+export default function BrandBalls({ src }: BrandBallsProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -96,7 +100,7 @@ export default function BrandBalls() {
     };
     restartRef.current = restart;
 
-    void LoadBrandBalls()
+    void LoadBrandBalls(src)
       .then((payload) => {
         if (!alive) return;
         animation = payload;
@@ -154,7 +158,7 @@ export default function BrandBalls() {
       cancelAnimationFrame(raf);
       observer.disconnect();
     };
-  }, []);
+  }, [src]);
 
   return (
     <div ref={mountRef} className="balls-stage">

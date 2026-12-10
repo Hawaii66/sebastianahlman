@@ -1,7 +1,10 @@
+import {
+  hawaiidevProjects,
+  hawaiidevSite,
+  hawaiidevSkillBento,
+} from "@sebastianahlman/content";
+
 export {
-  hawaiidevProjects as projects,
-  hawaiidevSite as site,
-  hawaiidevSkillBento as skillBento,
   type HawaiidevProject as Project,
   type HawaiidevProjectStatusKind as ProjectStatusKind,
   type SkillBento,
@@ -9,3 +12,7 @@ export {
   type SkillCellArea,
   type SkillItem,
 } from "@sebastianahlman/content";
+
+export const site = hawaiidevSite;
+export const skillBento = hawaiidevSkillBento;
+export const projects = hawaiidevProjects("en");

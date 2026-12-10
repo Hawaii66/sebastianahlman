@@ -186,11 +186,14 @@ export type HawaiidevSite = {
   brandAt: string;
   brand: string;
   tagline: string;
+  program: string;
+  role: string;
   email: string;
   github: string;
   personal: string;
   terrain: { title: string; line: string };
   balls: { title: string; line: string };
+  flow: { title: string; line: string };
   projectsHeading: string;
   stackHeading: string;
   readMoreLabel: string;

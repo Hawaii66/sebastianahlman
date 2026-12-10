@@ -70,6 +70,8 @@ export const headings = {
 export const hawaiidevUi = {
   brandAt: "@",
   brand: "hawaiidev",
+  tagline: "First-year student @ LiU",
+  program: "MSc in Industrial Engineering and Management",
   terrain: {
     title: "Terrain Boids",
     line: "Procedural terrain biome height generation with live simulated boids",
@@ -77,6 +79,10 @@ export const hawaiidevUi = {
   balls: {
     title: "Ball Fill",
     line: "Deterministic verlet simulation",
+  },
+  flow: {
+    title: "Balancing Flow",
+    line: "Autoscaling discrete-event process graph that grows capacity at bottlenecks",
   },
   projectsHeading: "Projects",
   stackHeading: "Tech stack",

@@ -1,0 +1,25 @@
+---
+import BrandBalls from "../components/BrandBalls";
+import { site } from "../data/site";
+import "../styles/global.css";
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={`Page not found — ${site.brandAt}${site.brand}`} />
+    <title>404 — {site.brandAt}{site.brand}</title>
+  </head>
+  <body>
+    <main class="not-found">
+      <h1 class="not-found-code">404</h1>
+      <div class="not-found-balls">
+        <BrandBalls client:load src="/balls/404.hba" />
+      </div>
+      <p class="not-found-back">
+        <a href="/">Back to {site.brandAt}{site.brand}</a>
+      </p>
+    </main>
+  </body>
+</html>
