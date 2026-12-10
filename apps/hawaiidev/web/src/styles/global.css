@@ -134,27 +134,24 @@ p {
 .hero-art {
   position: relative;
   display: grid;
-  place-items: center;
+  place-items: stretch;
   min-height: 45svh;
   overflow: hidden;
   border-top: 1px solid var(--line);
-  background: #101010;
+  background: #0c0c0c;
 }
 
-.hero-art-plane {
+.maze-hero {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(ellipse 70% 55% at 60% 40%, #2a2a2a 0%, transparent 70%),
-    linear-gradient(145deg, #171717 0%, #0d0d0d 100%);
+  width: 100%;
+  height: 100%;
 }
 
-.hero-art-label {
-  position: relative;
-  z-index: 1;
-  color: var(--dim);
-  font-size: 0.9rem;
-  letter-spacing: 0.06em;
+.maze-hero-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .terrain {

@@ -1,5 +1,6 @@
 ---
 import BrandBalls from "../components/BrandBalls";
+import MazeHero from "../components/MazeHero";
 import ProjectsRail from "../components/ProjectsRail";
 import SiteAnimations from "../components/SiteAnimations";
 import SkillsBento from "../components/SkillsBento";
@@ -32,8 +33,7 @@ import "../styles/global.css";
           </nav>
         </div>
         <div class="hero-art" aria-hidden="true">
-          <div class="hero-art-plane"></div>
-          <p class="hero-art-label">Image / art soon</p>
+          <MazeHero client:only="react" />
         </div>
       </section>
 
