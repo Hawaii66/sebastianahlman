@@ -13,6 +13,7 @@
     "@fontsource-variable/space-grotesk": "5.2.8",
     "@sebastianahlman/astar": "workspace:*",
     "@sebastianahlman/boids": "workspace:*",
+    "@sebastianahlman/flow": "workspace:*",
     "@sebastianahlman/maze": "workspace:*",
     "@sebastianahlman/terrain": "workspace:*",
     "@sebastianahlman/verlet": "workspace:*",

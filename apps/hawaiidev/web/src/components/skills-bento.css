@@ -7,6 +7,12 @@
   grid-template-columns: 1fr;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .skills-bento .skills-cell:not(.skills-cell--center) {
+    visibility: hidden;
+  }
+}
+
 .skills-cell {
   display: flex;
   flex-direction: column;

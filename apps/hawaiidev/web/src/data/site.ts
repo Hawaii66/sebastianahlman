@@ -43,8 +43,9 @@ export const site = {
   name: "Sebastian Ahlman",
   brandAt: "@",
   brand: "hawaiidev",
-  tagline:
-    "First-year M.Sc. student in Industrial Engineering and Management @ LiU | Fullstack developer",
+  tagline: "First-year student @ LiU",
+  program: "MSc in Industrial Engineering and Management",
+  role: "Fullstack developer",
   email: "hawaiilive@outlook.com",
   github: "https://github.com/Hawaii66",
   personal: "https://sebastianahlman.se",
@@ -55,6 +56,10 @@ export const site = {
   balls: {
     title: "Ball Fill",
     line: "Deterministic verlet simulation",
+  },
+  flow: {
+    title: "Balancing Flow",
+    line: "Autoscaling discrete-event process graph that grows capacity at bottlenecks",
   },
   projectsHeading: "Projects",
   stackHeading: "Tech stack",

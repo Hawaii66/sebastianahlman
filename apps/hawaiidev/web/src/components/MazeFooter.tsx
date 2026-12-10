@@ -33,10 +33,18 @@ const PathDrawMs = 700;
 const HandoffMs = 900;
 const StepMs = 15;
 /** Chamber count on the short axis (full grid is 2n+1 with 1-cell walls). */
-const TargetShortChambers = 18;
-const Braid = 0.08;
+const TargetShortChambers = 16;
+const Braid = 0.1;
+const ReservePadCss = 10;
 
 type Phase = "search" | "hold" | "handoff";
+
+type Reserve = {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+};
 
 type Scene = {
   maze: Maze;
@@ -47,9 +55,18 @@ type Scene = {
   startEdge: Edge;
   goalEdge: Edge;
   search: Search<Cell>;
+  reserve: Reserve;
 };
 
 type Offset = { x: number; y: number };
+
+type MazeFooterProps = {
+  brandAt: string;
+  brand: string;
+  email: string;
+  github: string;
+  personal: string;
+};
 
 function PrefersReducedMotion(): boolean {
   return (
@@ -64,7 +81,7 @@ function GridSize(
 ): { cols: number; rows: number } {
   const short = Math.max(1, Math.min(width, height));
   const long = Math.max(short, Math.max(width, height));
-  const shortChambers = Math.max(8, Math.min(28, TargetShortChambers));
+  const shortChambers = Math.max(8, Math.min(26, TargetShortChambers));
   const longChambers = Math.max(
     shortChambers,
     Math.round(shortChambers * (long / short)),
@@ -87,10 +104,71 @@ function PickGoalEdge(startEdge: Edge, random: () => number): Edge {
   return goal;
 }
 
+function InReserve(cell: Cell, reserve: Reserve): boolean {
+  return (
+    cell.x >= reserve.x0 &&
+    cell.x <= reserve.x1 &&
+    cell.y >= reserve.y0 &&
+    cell.y <= reserve.y1
+  );
+}
+
+function DefaultReserve(mazeW: number, mazeH: number): Reserve {
+  const rw = Math.max(3, Math.floor(mazeW * 0.42));
+  const rh = Math.max(3, Math.floor(mazeH * 0.36));
+  const x0 = Math.floor((mazeW - rw) / 2);
+  const y0 = Math.floor((mazeH - rh) / 2);
+  return {
+    x0,
+    y0,
+    x1: Math.min(mazeW - 1, x0 + rw - 1),
+    y1: Math.min(mazeH - 1, y0 + rh - 1),
+  };
+}
+
+function ReserveFromPanel(
+  mazeW: number,
+  mazeH: number,
+  mountW: number,
+  mountH: number,
+  panel: DOMRect,
+  mount: DOMRect,
+): Reserve {
+  const cellSize = Math.min(mountW / mazeW, mountH / mazeH);
+  const gridW = cellSize * mazeW;
+  const gridH = cellSize * mazeH;
+  const originX = (mountW - gridW) / 2;
+  const originY = (mountH - gridH) / 2;
+
+  const left = panel.left - mount.left - ReservePadCss;
+  const top = panel.top - mount.top - ReservePadCss;
+  const right = panel.right - mount.left + ReservePadCss;
+  const bottom = panel.bottom - mount.top + ReservePadCss;
+
+  const x0 = Math.max(0, Math.floor((left - originX) / cellSize));
+  const y0 = Math.max(0, Math.floor((top - originY) / cellSize));
+  const x1 = Math.min(mazeW - 1, Math.ceil((right - originX) / cellSize) - 1);
+  const y1 = Math.min(mazeH - 1, Math.ceil((bottom - originY) / cellSize) - 1);
+
+  if (x1 - x0 < 2 || y1 - y0 < 2) {
+    return DefaultReserve(mazeW, mazeH);
+  }
+  return { x0, y0, x1, y1 };
+}
+
+function ApplyReserve(maze: Maze, reserve: Reserve): void {
+  for (let y = reserve.y0; y <= reserve.y1; y++) {
+    for (let x = reserve.x0; x <= reserve.x1; x++) {
+      maze.cells[y * maze.width + x] = 1;
+    }
+  }
+}
+
 function MakeScene(
   cols: number,
   rows: number,
   seed: string,
+  reserve: Reserve | null,
   continuity?: { startEdge: Edge; prefer: Cell },
 ): Scene {
   const maze = CreateMaze({
@@ -99,6 +177,9 @@ function MakeScene(
     seed,
     braid: Braid,
   });
+  const resolved = reserve ?? DefaultReserve(maze.width, maze.height);
+  ApplyReserve(maze, resolved);
+
   const random = CreateRandom(`${seed}:edges`);
   const startEdge = continuity?.startEdge ?? PickDistinctEdges(random).start;
   const goalEdge = PickGoalEdge(startEdge, random);
@@ -128,6 +209,7 @@ function MakeScene(
     startEdge,
     goalEdge,
     search,
+    reserve: resolved,
   };
 }
 
@@ -227,7 +309,7 @@ function DrawScene(
   opacity: number,
   pathDraw: number,
 ) {
-  const { maze } = scene;
+  const { maze, reserve } = scene;
   const cellSize = Math.min(width / maze.width, height / maze.height);
   const gridW = cellSize * maze.width;
   const gridH = cellSize * maze.height;
@@ -240,6 +322,7 @@ function DrawScene(
   ctx.fillStyle = WallFill;
   for (let y = 0; y < maze.height; y++) {
     for (let x = 0; x < maze.width; x++) {
+      if (InReserve({ x, y }, reserve)) continue;
       if (!IsWall(maze, { x, y })) continue;
       ctx.fillRect(
         originX + x * cellSize,
@@ -251,7 +334,7 @@ function DrawScene(
   }
 
   for (const cell of scene.search.closed) {
-    if (IsWall(maze, cell)) continue;
+    if (InReserve(cell, reserve) || IsWall(maze, cell)) continue;
     ctx.fillStyle = ClosedFill;
     ctx.fillRect(
       originX + cell.x * cellSize,
@@ -262,7 +345,7 @@ function DrawScene(
   }
 
   for (const cell of scene.search.open) {
-    if (IsWall(maze, cell)) continue;
+    if (InReserve(cell, reserve) || IsWall(maze, cell)) continue;
     ctx.fillStyle = OpenFill;
     ctx.fillRect(
       originX + cell.x * cellSize,
@@ -274,7 +357,7 @@ function DrawScene(
 
   if (scene.search.current && scene.search.status === "searching") {
     const cell = scene.search.current;
-    if (!IsWall(maze, cell)) {
+    if (!InReserve(cell, reserve) && !IsWall(maze, cell)) {
       ctx.fillStyle = CurrentFill;
       ctx.fillRect(
         originX + cell.x * cellSize,
@@ -311,6 +394,7 @@ function DrawScene(
 
   const markerR = Math.max(2.5, cellSize * 0.28);
   for (const cell of [scene.startHole, scene.goalHole]) {
+    if (InReserve(cell, reserve)) continue;
     const c = CellCenter(cell, originX, originY, cellSize);
     ctx.fillStyle = MarkerFill;
     ctx.beginPath();
@@ -321,25 +405,36 @@ function DrawScene(
   ctx.restore();
 }
 
-export default function MazeHero() {
+export default function MazeFooter({
+  brandAt,
+  brand,
+  email,
+  github,
+  personal,
+}: MazeFooterProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const mount = mountRef.current;
     const canvas = canvasRef.current;
-    if (!mount || !canvas) return;
+    const panel = panelRef.current;
+    if (!mount || !canvas || !panel) return;
 
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
     let width = 1;
     let height = 1;
+    let cssW = 1;
+    let cssH = 1;
     let cols = 8;
     let rows = 8;
     let seed = 0;
     let phase: Phase = "search";
-    let current = MakeScene(cols, rows, `maze-${seed}`);
+    let reserve: Reserve | null = null;
+    let current = MakeScene(cols, rows, `maze-${seed}`, reserve);
     let incoming: Scene | null = null;
     let holdUntil = 0;
     let holdStarted = 0;
@@ -350,37 +445,85 @@ export default function MazeHero() {
     let running = true;
     const reduced = PrefersReducedMotion();
 
-    if (reduced) {
-      while (current.search.status === "searching") {
-        StepSearch(current.search);
+    const measureReserve = (mazeW: number, mazeH: number): Reserve => {
+      const mountBox = mount.getBoundingClientRect();
+      const panelBox = panel.getBoundingClientRect();
+      if (panelBox.width < 8 || panelBox.height < 8) {
+        return DefaultReserve(mazeW, mazeH);
       }
-    }
+      return ReserveFromPanel(
+        mazeW,
+        mazeH,
+        cssW,
+        cssH,
+        panelBox,
+        mountBox,
+      );
+    };
+
+    const rebuild = (
+      nextSeed = seed,
+      continuity?: { startEdge: Edge; prefer: Cell },
+    ) => {
+      const grid = GridSize(cssW, cssH);
+      cols = grid.cols;
+      rows = grid.rows;
+      reserve = measureReserve(cols * 2 + 1, rows * 2 + 1);
+
+      for (let tries = 0; tries < 12; tries++) {
+        const sceneSeed = `maze-${nextSeed}-r${tries}`;
+        const probe = MakeScene(cols, rows, sceneSeed, reserve, continuity);
+        while (probe.search.status === "searching") {
+          StepSearch(probe.search);
+        }
+        if (probe.search.status === "found") {
+          return MakeScene(cols, rows, sceneSeed, reserve, continuity);
+        }
+      }
+      return MakeScene(cols, rows, `maze-${nextSeed}`, reserve, continuity);
+    };
+
+    let lastCssW = -1;
+    let lastCssH = -1;
+    let resizeRaf = 0;
+    let laidOut = false;
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const nextW = Math.max(1, Math.floor(mount.clientWidth * dpr));
-      const nextH = Math.max(1, Math.floor(mount.clientHeight * dpr));
+      cssW = Math.max(1, mount.clientWidth);
+      cssH = Math.max(1, mount.clientHeight);
+      const nextW = Math.max(1, Math.floor(cssW * dpr));
+      const nextH = Math.max(1, Math.floor(cssH * dpr));
       if (canvas.width !== nextW || canvas.height !== nextH) {
         canvas.width = nextW;
         canvas.height = nextH;
       }
       width = nextW;
       height = nextH;
-      const grid = GridSize(mount.clientWidth, mount.clientHeight);
-      cols = grid.cols;
-      rows = grid.rows;
+      if (laidOut && cssW === lastCssW && cssH === lastCssH) return;
+      lastCssW = cssW;
+      lastCssH = cssH;
+      laidOut = true;
+      current = rebuild(seed);
+      if (reduced) {
+        while (current.search.status === "searching") {
+          StepSearch(current.search);
+        }
+      } else {
+        phase = "search";
+        incoming = null;
+        nextStepAt = 0;
+      }
     };
 
-    const observer = new ResizeObserver(resize);
+    const scheduleResize = () => {
+      cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(resize);
+    };
+
+    const observer = new ResizeObserver(scheduleResize);
     observer.observe(mount);
     resize();
-
-    current = MakeScene(cols, rows, `maze-${seed}`);
-    if (reduced) {
-      while (current.search.status === "searching") {
-        StepSearch(current.search);
-      }
-    }
 
     const pathDrawFor = (now: number): number => {
       if (current.search.status !== "found") return 0;
@@ -416,7 +559,7 @@ export default function MazeHero() {
           holdUntil = now + HoldMs;
         } else if (current.search.status === "failed") {
           seed += 1;
-          current = MakeScene(cols, rows, `maze-${seed}`);
+          current = rebuild(seed);
           nextStepAt = now + StepMs;
         }
         return;
@@ -435,7 +578,7 @@ export default function MazeHero() {
         if (now >= holdUntil) {
           handoffGoal = current.goalEdge;
           seed += 1;
-          incoming = MakeScene(cols, rows, `maze-${seed}`, {
+          incoming = rebuild(seed, {
             startEdge: OppositeEdge(current.goalEdge),
             prefer: current.goalHole,
           });
@@ -486,13 +629,27 @@ export default function MazeHero() {
     return () => {
       running = false;
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(resizeRaf);
       observer.disconnect();
     };
   }, []);
 
   return (
-    <div className="maze-hero" ref={mountRef}>
-      <canvas className="maze-hero-canvas" ref={canvasRef} />
+    <div className="maze-footer" ref={mountRef}>
+      <canvas className="maze-footer-canvas" ref={canvasRef} aria-hidden="true" />
+      <div className="site-footer-panel" ref={panelRef}>
+        <div className="site-footer-inner">
+          <span className="site-footer-name">
+            <span className="site-footer-at">{brandAt}</span>
+            {brand}
+          </span>
+          <nav className="site-footer-links" aria-label="Footer">
+            <a href={`mailto:${email}`}>{email}</a>
+            <a href={github}>GitHub</a>
+            <a href={personal}>sebastianahlman.se</a>
+          </nav>
+        </div>
+      </div>
     </div>
   );
 }

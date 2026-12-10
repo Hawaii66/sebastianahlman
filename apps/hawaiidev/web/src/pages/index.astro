@@ -1,6 +1,7 @@
 ---
 import BrandBalls from "../components/BrandBalls";
-import MazeHero from "../components/MazeHero";
+import FlowScene from "../components/FlowScene";
+import MazeFooter from "../components/MazeFooter";
 import ProjectsRail from "../components/ProjectsRail";
 import SiteAnimations from "../components/SiteAnimations";
 import SkillsBento from "../components/SkillsBento";
@@ -13,27 +14,53 @@ import "../styles/global.css";
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content={`${site.name} — ${site.tagline}`} />
+    <meta
+      name="description"
+      content={`${site.name} — ${site.tagline} · ${site.program} · ${site.role}`}
+    />
     <title>{site.brandAt}{site.brand}</title>
   </head>
   <body>
     <SiteAnimations client:only="react" />
     <main class="site-main">
-      <section class="hero snap-panel" aria-label="Introduction">
-        <div class="hero-copy">
-          <p class="hero-brand">
-            <span class="hero-brand-at">{site.brandAt}</span>{site.brand}
-          </p>
-          <h1 class="hero-name">{site.name}</h1>
-          <p class="hero-tagline">{site.tagline}</p>
-          <nav class="hero-links" aria-label="Links">
+      <section class="hero-flow snap-panel" aria-label="Introduction">
+        <div class="hero-flow-copy">
+          <div class="hero-flow-identity">
+            <p class="hero-brand">
+              <span class="hero-brand-at">{site.brandAt}</span>{site.brand}
+            </p>
+            <h1 class="hero-name">{site.name}</h1>
+          </div>
+          <nav class="hero-links hero-flow-links" aria-label="Links">
             <a href={site.github}>GitHub</a>
             <a href={`mailto:${site.email}`}>Contact</a>
             <a href={site.personal}>sebastianahlman.se</a>
           </nav>
         </div>
-        <div class="hero-art" aria-hidden="true">
-          <MazeHero client:only="react" />
+        <div class="hero-flow-rule">
+          <p class="hero-flow-tagline">{site.tagline}</p>
+          <p class="hero-flow-program">{site.program}</p>
+          <p class="hero-flow-role">{site.role}</p>
+        </div>
+        <div class="hero-flow-art">
+          <header class="hero-flow-caption">
+            <h2>{site.flow.title}</h2>
+            <p>{site.flow.line}</p>
+          </header>
+          <FlowScene client:only="react" />
+        </div>
+      </section>
+
+      <section
+        id="skills"
+        class="section stack-section snap-panel"
+        aria-labelledby="stack-heading"
+      >
+        <div class="section-inner">
+          <h2 class="section-heading" id="stack-heading">
+            {site.stackHeading}
+          </h2>
+          <SkillsBento client:load bento={skillBento} />
         </div>
       </section>
 
@@ -112,33 +139,17 @@ import "../styles/global.css";
         </header>
         <BrandBalls client:load />
       </section>
-
-      <section
-        class="section stack-section snap-panel"
-        aria-labelledby="stack-heading"
-      >
-        <div class="section-inner">
-          <h2 class="section-heading" id="stack-heading">
-            {site.stackHeading}
-          </h2>
-          <SkillsBento client:load bento={skillBento} />
-        </div>
-      </section>
     </main>
 
-    <footer class="site-footer">
-      <div class="site-footer-box">
-        <div class="site-footer-inner">
-          <span class="site-footer-name">
-            <span class="site-footer-at">{site.brandAt}</span>{site.brand}
-          </span>
-          <nav class="site-footer-links" aria-label="Footer">
-            <a href={`mailto:${site.email}`}>{site.email}</a>
-            <a href={site.github}>GitHub</a>
-            <a href={site.personal}>sebastianahlman.se</a>
-          </nav>
-        </div>
-      </div>
+    <footer class="site-footer snap-panel" aria-label="Footer">
+      <MazeFooter
+        client:only="react"
+        brandAt={site.brandAt}
+        brand={site.brand}
+        email={site.email}
+        github={site.github}
+        personal={site.personal}
+      />
     </footer>
   </body>
 </html>
