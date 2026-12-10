@@ -17,9 +17,13 @@ const Bounce = 0.03;
 const MaxSpeedFactor = 22;
 const DefaultSize = 100;
 const DefaultRadius = 1.25;
+/** Extra damping once the pack is full (no gravity; bleed velocity until calm). */
+const SettleDamping = 4.5;
+const EmitterCount = 6;
 
 type Resolved = {
-  size: number;
+  width: number;
+  height: number;
   radius: number;
   gravity: number;
   damping: number;
@@ -57,15 +61,23 @@ type State = {
   held: Float64Array;
 };
 
-export function MaxBalls(size: number, radius: number): number {
-  if (!(size > 0) || !(radius > 0)) {
+export function MaxBalls(
+  widthOrSize: number,
+  heightOrRadius: number,
+  radiusMaybe?: number,
+): number {
+  const width = widthOrSize;
+  const height = radiusMaybe === undefined ? widthOrSize : heightOrRadius;
+  const radius = radiusMaybe === undefined ? heightOrRadius : radiusMaybe;
+  if (!(width > 0) || !(height > 0) || !(radius > 0)) {
     return 0;
   }
-  const across = Math.floor(size / (2 * radius));
-  if (across < 1) {
+  const across = Math.floor(width / (2 * radius));
+  const down = Math.floor(height / (2 * radius));
+  if (across < 1 || down < 1) {
     return 0;
   }
-  return Math.floor(across * across * 0.95);
+  return Math.floor(across * down * 0.95);
 }
 
 export function SimulateBalls(
@@ -83,7 +95,9 @@ export function StartBalls(image: ImageBuffer, options?: BallOptions): BallRun {
   const config = Resolve(options);
   const state = CreateState(image, config);
   return {
-    size: config.size,
+    width: config.width,
+    height: config.height,
+    size: config.width,
     radius: config.radius,
     Step(budget: number) {
       const steps = Math.max(0, Math.floor(Finite(budget, 0)));
@@ -109,24 +123,27 @@ function Finite(value: number | undefined, fallback: number): number {
 }
 
 function Resolve(options?: BallOptions): Resolved {
-  const size = Math.max(1, Finite(options?.size, DefaultSize));
+  const fallback = Math.max(1, Finite(options?.size, DefaultSize));
+  const width = Math.max(1, Finite(options?.width, fallback));
+  const height = Math.max(1, Finite(options?.height, fallback));
   const radius = Math.min(
-    size / 2,
+    Math.min(width, height) / 2,
     Math.max(0.25, Finite(options?.radius, DefaultRadius)),
   );
   const gravity = Math.max(0, Finite(options?.gravity, 200));
   const damping = Math.max(0, Finite(options?.damping, 0.6));
-  const launchSpeed = Math.max(0, Finite(options?.launchSpeed, 75));
+  const launchSpeed = Math.max(0, Finite(options?.launchSpeed, 36));
   const spawnRate = Math.max(0.01, Finite(options?.spawnRate, 96));
   const frameRate = Math.min(
     PhysicsRate,
     Math.max(1, Finite(options?.frameRate, 30)),
   );
   const seed = options?.seed ?? "verlet";
-  const maxBalls = MaxBalls(size, radius);
+  const maxBalls = MaxBalls(width, height, radius);
   const dt = 1 / PhysicsRate;
   return {
-    size,
+    width,
+    height,
     radius,
     gravity,
     damping,
@@ -162,8 +179,8 @@ function Mulberry32(seed: number): () => number {
 
 function CreateState(image: ImageBuffer, config: Resolved): State {
   const minDist = config.radius * 2;
-  const gridW = Math.ceil(config.size / minDist) + 2;
-  const gridH = gridW;
+  const gridW = Math.ceil(config.width / minDist) + 2;
+  const gridH = Math.ceil(config.height / minDist) + 2;
   const capacity = Math.max(8, config.maxBalls);
   const state: State = {
     config,
@@ -182,7 +199,9 @@ function CreateState(image: ImageBuffer, config: Resolved): State {
     finished: false,
     frames: [],
     animation: {
-      size: config.size,
+      width: config.width,
+      height: config.height,
+      size: config.width,
       radius: config.radius,
       colors: [],
       frames: [],
@@ -213,11 +232,14 @@ function Advance(state: State) {
   }
 
   Remember(state);
-  const drag = Math.exp(-config.damping * config.dt);
-  const gStep = config.gravity * config.dt * config.dt;
   const radial = state.count < config.maxBalls;
-  const cx = config.size * 0.5;
-  const cy = config.size * 0.5;
+  const damping = radial
+    ? config.damping
+    : Math.max(config.damping, SettleDamping);
+  const drag = Math.exp(-damping * config.dt);
+  const gStep = config.gravity * config.dt * config.dt;
+  const cx = config.width * 0.5;
+  const cy = config.height * 0.5;
   const { x, y, prevX, prevY, count } = state;
   for (let i = 0; i < count; i++) {
     const px = x[i] ?? 0;
@@ -226,6 +248,7 @@ function Advance(state: State) {
     const vy = (py - (prevY[i] ?? py)) * drag;
     let gx = 0;
     let gy = 0;
+    // Only pull toward center while spawning. After that: no gravity, just drag.
     if (radial) {
       const dx = cx - px;
       const dy = cy - py;
@@ -235,8 +258,6 @@ function Advance(state: State) {
         gx = dx * scale;
         gy = dy * scale;
       }
-    } else {
-      gy = -gStep;
     }
     prevX[i] = px;
     prevY[i] = py;
@@ -321,35 +342,55 @@ function Shift(state: State): number {
 }
 
 function Spawn(state: State) {
-  const { size, radius, launchSpeed, dt } = state.config;
-  const corner = state.emitter % 4;
+  const { width, height, radius, launchSpeed, dt } = state.config;
+  const corner = state.emitter % EmitterCount;
   state.emitter += 1;
-  const min = radius;
-  const max = size - radius;
-  let sx = min;
-  let sy = max;
+  const minX = radius;
+  const maxX = width - radius;
+  const minY = radius;
+  const maxY = height - radius;
+  // y increases up. Corners + mid-left/right walls, all firing inward.
+  const midY = height * 0.5;
+  let sx = minX;
+  let sy = maxY;
   let vx = launchSpeed;
   let vy = 0;
   if (corner === 0) {
-    sx = min;
-    sy = max;
+    // Top-left → right
+    sx = minX;
+    sy = maxY;
     vx = launchSpeed;
     vy = 0;
   } else if (corner === 1) {
-    sx = max;
-    sy = max;
-    vx = 0;
-    vy = -launchSpeed;
-  } else if (corner === 2) {
-    sx = max;
-    sy = min;
+    // Top-right → left
+    sx = maxX;
+    sy = maxY;
     vx = -launchSpeed;
     vy = 0;
-  } else {
-    sx = min;
-    sy = min;
+  } else if (corner === 2) {
+    // Bottom-right → up
+    sx = maxX;
+    sy = minY;
     vx = 0;
     vy = launchSpeed;
+  } else if (corner === 3) {
+    // Bottom-left → up
+    sx = minX;
+    sy = minY;
+    vx = 0;
+    vy = launchSpeed;
+  } else if (corner === 4) {
+    // Left wall → right
+    sx = minX;
+    sy = midY;
+    vx = launchSpeed;
+    vy = 0;
+  } else {
+    // Right wall → left
+    sx = maxX;
+    sy = midY;
+    vx = -launchSpeed;
+    vy = 0;
   }
   const i = state.count;
   if (i >= state.x.length) {
@@ -379,7 +420,7 @@ function GrowBalls(state: State, need: number) {
 }
 
 function Relax(state: State, radial: boolean) {
-  const { radius, size } = state.config;
+  const { radius, width, height } = state.config;
   const minDist = radius * 2;
   const passes = radial ? PassesSpawn : PassesSettle;
   const { gridW, gridH, gridHeads, count, x, y } = state;
@@ -404,7 +445,7 @@ function Relax(state: State, radial: boolean) {
             if (j > i) {
               pushed = Math.max(
                 pushed,
-                PushApart(state, i, j, minDist, size, radial),
+                PushApart(state, i, j, minDist, width, height, radial),
               );
             }
             j = gridNext[j] ?? -1;
@@ -413,14 +454,14 @@ function Relax(state: State, radial: boolean) {
       }
     }
     for (let i = 0; i < count; i++) {
-      ClampWalls(state, i, radius, size);
+      ClampWalls(state, i, radius, width, height);
     }
     if (pushed <= 1e-4) {
       break;
     }
   }
   for (let i = 0; i < count; i++) {
-    BounceWalls(state, i, radius, size);
+    BounceWalls(state, i, radius, width, height);
   }
 }
 
@@ -429,7 +470,8 @@ function PushApart(
   indexA: number,
   indexB: number,
   minDist: number,
-  size: number,
+  width: number,
+  height: number,
   radial: boolean,
 ): number {
   const { x, y, prevX, prevY } = state;
@@ -450,8 +492,8 @@ function PushApart(
     nx = dx / dist;
     ny = dy / dist;
   }
-  const cx = size * 0.5;
-  const cy = size * 0.5;
+  const cx = width * 0.5;
+  const cy = height * 0.5;
   if (radial) {
     const mx = (ax + bx) * 0.5;
     const my = (ay + by) * 0.5;
@@ -464,8 +506,6 @@ function PushApart(
     } else {
       ny += 0.28;
     }
-  } else {
-    ny += 0.28;
   }
   const len = Math.hypot(nx, ny);
   if (len > 1e-8) {
@@ -476,15 +516,13 @@ function PushApart(
   if (gap <= 0) {
     return 0;
   }
-  let aSupport: boolean;
+  let shareA = 0.5;
   if (radial) {
     const distA = Math.hypot(ax - cx, ay - cy);
     const distB = Math.hypot(bx - cx, by - cy);
-    aSupport = distA < distB || (distA === distB && indexA < indexB);
-  } else {
-    aSupport = ay < by || (ay === by && indexA < indexB);
+    const aSupport = distA < distB || (distA === distB && indexA < indexB);
+    shareA = aSupport ? 0.35 : 0.65;
   }
-  const shareA = aSupport ? 0.35 : 0.65;
   const shareB = 1 - shareA;
   const moveA = gap * shareA;
   const moveB = gap * shareB;
@@ -525,59 +563,75 @@ function FillGrid(state: State, minDist: number) {
   }
 }
 
-function ClampWalls(state: State, i: number, radius: number, size: number) {
-  const min = radius;
-  const max = size - radius;
+function ClampWalls(
+  state: State,
+  i: number,
+  radius: number,
+  width: number,
+  height: number,
+) {
+  const minX = radius;
+  const maxX = width - radius;
+  const minY = radius;
+  const maxY = height - radius;
   const { x, y, prevX, prevY } = state;
   let px = x[i] ?? 0;
   let py = y[i] ?? 0;
-  if (px < min) {
-    prevX[i] = (prevX[i] ?? px) + (min - px);
-    px = min;
+  if (px < minX) {
+    prevX[i] = (prevX[i] ?? px) + (minX - px);
+    px = minX;
     x[i] = px;
-  } else if (px > max) {
-    prevX[i] = (prevX[i] ?? px) + (max - px);
-    px = max;
+  } else if (px > maxX) {
+    prevX[i] = (prevX[i] ?? px) + (maxX - px);
+    px = maxX;
     x[i] = px;
   }
-  if (py < min) {
-    prevY[i] = (prevY[i] ?? py) + (min - py);
-    py = min;
+  if (py < minY) {
+    prevY[i] = (prevY[i] ?? py) + (minY - py);
+    py = minY;
     y[i] = py;
-  } else if (py > max) {
-    prevY[i] = (prevY[i] ?? py) + (max - py);
-    py = max;
+  } else if (py > maxY) {
+    prevY[i] = (prevY[i] ?? py) + (maxY - py);
+    py = maxY;
     y[i] = py;
   }
 }
 
-function BounceWalls(state: State, i: number, radius: number, size: number) {
-  const min = radius;
-  const max = size - radius;
+function BounceWalls(
+  state: State,
+  i: number,
+  radius: number,
+  width: number,
+  height: number,
+) {
+  const minX = radius;
+  const maxX = width - radius;
+  const minY = radius;
+  const maxY = height - radius;
   const { x, y, prevX, prevY } = state;
   let px = x[i] ?? 0;
   let py = y[i] ?? 0;
-  if (px <= min) {
+  if (px <= minX) {
     const vx = px - (prevX[i] ?? px);
-    px = min;
+    px = minX;
     x[i] = px;
-    prevX[i] = vx < 0 ? min + Bounce * vx : min;
-  } else if (px >= max) {
+    prevX[i] = vx < 0 ? minX + Bounce * vx : minX;
+  } else if (px >= maxX) {
     const vx = px - (prevX[i] ?? px);
-    px = max;
+    px = maxX;
     x[i] = px;
-    prevX[i] = vx > 0 ? max + Bounce * vx : max;
+    prevX[i] = vx > 0 ? maxX + Bounce * vx : maxX;
   }
-  if (py <= min) {
+  if (py <= minY) {
     const vy = py - (prevY[i] ?? py);
-    py = min;
+    py = minY;
     y[i] = py;
-    prevY[i] = vy < 0 ? min + Bounce * vy : min;
-  } else if (py >= max) {
+    prevY[i] = vy < 0 ? minY + Bounce * vy : minY;
+  } else if (py >= maxY) {
     const vy = py - (prevY[i] ?? py);
-    py = max;
+    py = maxY;
     y[i] = py;
-    prevY[i] = vy > 0 ? max + Bounce * vy : max;
+    prevY[i] = vy > 0 ? maxY + Bounce * vy : maxY;
   }
 }
 
@@ -624,12 +678,15 @@ function Finish(state: State) {
         state.image,
         samples?.[i * 2] ?? 0,
         samples?.[i * 2 + 1] ?? 0,
-        state.config.size,
+        state.config.width,
+        state.config.height,
       ),
     );
   }
   state.animation = {
-    size: state.config.size,
+    width: state.config.width,
+    height: state.config.height,
+    size: state.config.width,
     radius: state.config.radius,
     colors,
     frames: state.frames,
@@ -641,13 +698,14 @@ function Sample(
   image: ImageBuffer,
   x: number,
   y: number,
-  size: number,
+  width: number,
+  height: number,
 ): BallColor {
-  if (image.width < 1 || image.height < 1 || size <= 0) {
+  if (image.width < 1 || image.height < 1 || width <= 0 || height <= 0) {
     return { r: 0, g: 0, b: 0, a: 255 };
   }
-  const u = Math.min(1, Math.max(0, x / size));
-  const v = Math.min(1, Math.max(0, y / size));
+  const u = Math.min(1, Math.max(0, x / width));
+  const v = Math.min(1, Math.max(0, y / height));
   const ix = Math.min(image.width - 1, Math.floor(u * image.width));
   // Sim y points up. Image rows point down.
   const iy = Math.min(image.height - 1, Math.floor((1 - v) * image.height));
