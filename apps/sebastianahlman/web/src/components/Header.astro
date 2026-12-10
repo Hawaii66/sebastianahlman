@@ -7,15 +7,12 @@ interface Props {
   languageSwitch?: { href: string; label: string; hreflang: string };
 }
 
-const { page, homeHref, languageSwitch } = Astro.props;
+const { page, languageSwitch } = Astro.props;
 ---
 
 <header class="site-header">
   <div class="header-inner">
-    <a class="wordmark" href={homeHref}>{page.name}</a>
-    <p class="header-intro">{page.intro}</p>
     <nav class="header-nav" aria-label={page.navLabel}>
-      <a href={`mailto:${page.email}`}>{page.email}</a>
       <a href="/cv.pdf" download aria-label={page.cvDownloadLabel}>
         {page.cvLabel}
       </a>

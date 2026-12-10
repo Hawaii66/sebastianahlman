@@ -71,15 +71,13 @@ const page = content.en;
     <p class="skills">{page.skills}</p>
   </section>
 
-  <section aria-labelledby="cv-outside-heading">
-    <h2 id="cv-outside-heading">{page.headings.outside}</h2>
+  <section aria-labelledby="cv-beyond-heading">
+    <h2 id="cv-beyond-heading">{page.headings.beyond}</h2>
+    <h3 class="column-label">{page.headings.outside}</h3>
     <p class="line">{page.outside}</p>
-  </section>
-
-  <section aria-labelledby="cv-certificates-heading">
-    <h2 id="cv-certificates-heading">{page.headings.certificates}</h2>
+    <h3 class="column-label">{page.headings.certificates}</h3>
     <ul class="plain-list">
-      {page.certificates.map((item) => <li>{item}</li>)}
+      {page.certificates.map((item) => <li>{item.label}</li>)}
     </ul>
   </section>
 
