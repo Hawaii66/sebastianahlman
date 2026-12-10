@@ -1,0 +1,98 @@
+---
+import Experience from "../components/Experience.astro";
+import Base from "../layouts/Base.astro";
+import { content } from "../data/site";
+
+const page = content.en;
+---
+
+<Base title={`CV — ${page.name}`} description={page.description}>
+  <header class="cv-intro">
+    <h1 class="page-title">{page.name}</h1>
+    <p class="lede">{page.intro}</p>
+    <div class="actions">
+      <a class="button primary" href="/cv.pdf" download>{page.downloadPdf}</a>
+    </div>
+  </header>
+
+  <section aria-labelledby="cv-contact-heading">
+    <h2 id="cv-contact-heading">{page.headings.contact}</h2>
+    <ul class="plain-list">
+      <li><a href={`mailto:${page.email}`}>{page.email}</a></li>
+      <li><a href={page.github} rel="noreferrer">{page.githubLabel}</a></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="cv-looking-heading">
+    <h2 id="cv-looking-heading">{page.headings.looking}</h2>
+    <p class="line">{page.lookingFor}</p>
+  </section>
+
+  <section aria-labelledby="cv-experience-heading">
+    <h2 id="cv-experience-heading">{page.headings.experience}</h2>
+    <div class="columns">
+      <Experience heading={page.headings.technical} roles={page.experience.technical} />
+      <Experience heading={page.headings.other} roles={page.experience.other} />
+    </div>
+  </section>
+
+  <section aria-labelledby="cv-education-heading">
+    <h2 id="cv-education-heading">{page.headings.education}</h2>
+    <ul class="facts">
+      {
+        page.education.map((item) => (
+          <li>
+            <strong>{item.place}</strong>
+            <span> — {item.detail}</span>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section aria-labelledby="cv-projects-heading">
+    <h2 id="cv-projects-heading">{page.headings.projects}</h2>
+    <ul class="projects">
+      {
+        page.projects.map((project) => (
+          <li>
+            <a class="project" href={project.href} rel="noreferrer">
+              <strong>{project.name}</strong>
+              <span>{project.line}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section aria-labelledby="cv-skills-heading">
+    <h2 id="cv-skills-heading">{page.headings.skills}</h2>
+    <p class="skills">{page.skills}</p>
+  </section>
+
+  <section aria-labelledby="cv-outside-heading">
+    <h2 id="cv-outside-heading">{page.headings.outside}</h2>
+    <p class="line">{page.outside}</p>
+  </section>
+
+  <section aria-labelledby="cv-certificates-heading">
+    <h2 id="cv-certificates-heading">{page.headings.certificates}</h2>
+    <ul class="plain-list">
+      {page.certificates.map((item) => <li>{item}</li>)}
+    </ul>
+  </section>
+
+  <section aria-labelledby="cv-languages-heading">
+    <h2 id="cv-languages-heading">{page.headings.languages}</h2>
+    <ul class="plain-list">
+      {
+        page.languages.map((language) => (
+          <li>
+            {language.name} ({language.level})
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+</Base>

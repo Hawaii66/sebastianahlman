@@ -1,0 +1,46 @@
+---
+import type { Role } from "../data/site";
+
+interface Props {
+  heading: string;
+  roles: Role[];
+}
+
+const { heading, roles } = Astro.props;
+
+const external = (href: string) =>
+  href.startsWith("http") ? "noreferrer" : undefined;
+---
+
+<div class="column">
+  <h3>{heading}</h3>
+  <ul class="roles">
+    {
+      roles.map((role) => (
+        <li class="role">
+          {role.href ? (
+            <a class="org" href={role.href} rel={external(role.href)}>
+              {role.org}
+            </a>
+          ) : (
+            <p class="org">{role.org}</p>
+          )}
+          {role.links ? (
+            <p class="title">
+              {role.links.map((link, index) => (
+                <>
+                  {index > 0 ? ", " : null}
+                  <a href={link.href} rel={external(link.href)}>
+                    {link.label}
+                  </a>
+                </>
+              ))}
+            </p>
+          ) : (
+            <p class="title">{role.role}</p>
+          )}
+        </li>
+      ))
+    }
+  </ul>
+</div>

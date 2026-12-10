@@ -1,0 +1,16 @@
+---
+import type { SiteContent } from "../data/site";
+
+interface Props {
+  page: SiteContent;
+}
+
+const { page } = Astro.props;
+---
+
+<footer class="site-footer">
+  <span>{page.name}</span>
+  <a href="/cv">{page.cvLabel}</a>
+  <a href={page.github}>{page.githubLabel}</a>
+  <a href={page.hawaiidev}>{page.hawaiidevLabel}</a>
+</footer>
