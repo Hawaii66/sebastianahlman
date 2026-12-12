@@ -113,10 +113,17 @@ import "../styles/global.css";
         </div>
       </section>
 
-      <section class="terrain snap-panel" aria-labelledby="terrain-heading">
+      <section
+        id="terrain"
+        class="terrain snap-panel"
+        aria-labelledby="terrain-heading"
+      >
         <header class="terrain-header">
           <h2 id="terrain-heading">{site.terrain.title}</h2>
           <p class="terrain-line">{site.terrain.line}</p>
+          <p class="terrain-land-link">
+            <a href="/land">View your land</a>
+          </p>
         </header>
         <TerrainScene client:only="react" />
         <div class="terrain-pan" aria-hidden="true">

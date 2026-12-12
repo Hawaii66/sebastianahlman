@@ -144,6 +144,28 @@ p {
   text-overflow: ellipsis;
 }
 
+.terrain-land-link {
+  margin-top: 0.55rem;
+  font-size: clamp(0.78rem, 1.5vw, 0.92rem);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.terrain-land-link a {
+  color: #ffb14a;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 177 74 / 55%);
+  text-underline-offset: 0.22em;
+  transition:
+    color 160ms ease,
+    text-decoration-color 160ms ease;
+}
+
+.terrain-land-link a:hover {
+  color: #ffc06a;
+  text-decoration-color: #ffc06a;
+}
+
 .terrain-pan {
   position: absolute;
   right: 0;
@@ -790,6 +812,278 @@ html.hero-intro .hero-flow-links a {
   background: linear-gradient(180deg, transparent, rgb(255 255 255 / 2%));
 }
 
+.land-body {
+  min-height: 100svh;
+  color-scheme: dark;
+  background:
+    radial-gradient(90% 70% at 50% 0%, #1d1a14 0%, transparent 58%),
+    radial-gradient(70% 55% at 15% 85%, #121816 0%, transparent 50%),
+    #0c0c0c;
+  color: var(--ink);
+}
+
+.land-island-loading {
+  min-height: 100svh;
+  background: #111;
+}
+
+.land-gate {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  padding: var(--pad);
+  overflow: hidden;
+}
+
+.land-gate-glow {
+  position: absolute;
+  inset: 18% 20% auto;
+  height: 42%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgb(255 177 74 / 14%) 0%,
+    transparent 70%
+  );
+  filter: blur(18px);
+  pointer-events: none;
+  animation: land-gate-pulse 5.5s ease-in-out infinite;
+}
+
+.land-gate-panel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: min(100%, 28rem);
+  animation: land-gate-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.land-gate-eyebrow {
+  margin-bottom: 0.7rem;
+  color: #ffb14a;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.land-gate-label {
+  margin-bottom: 1.4rem;
+  color: var(--ink);
+  font-size: clamp(1.35rem, 3.6vw, 1.85rem);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+
+.land-gate-field {
+  display: flex;
+  align-items: baseline;
+  gap: 0.15rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid #3a3a3a;
+  transition: border-color 180ms ease;
+}
+
+.land-gate-field:focus-within {
+  border-bottom-color: #ffb14a;
+}
+
+.land-gate-at {
+  color: var(--dim);
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.land-gate-input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0.15rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  outline: none;
+}
+
+.land-gate-input::placeholder {
+  color: #4a4a4a;
+  font-weight: 500;
+}
+
+.land-gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.6rem;
+}
+
+.land-gate-primary,
+.land-gate-secondary {
+  appearance: none;
+  min-height: 2.65rem;
+  padding: 0.65rem 1.15rem;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    opacity 160ms ease;
+}
+
+.land-gate-primary {
+  border: 1px solid #ffb14a;
+  background: #ffb14a;
+  color: #16120c;
+}
+
+.land-gate-primary:hover:not(:disabled) {
+  background: #ffc06a;
+  border-color: #ffc06a;
+}
+
+.land-gate-secondary {
+  border: 1px solid #3a3a3a;
+  background: transparent;
+  color: var(--ink);
+}
+
+.land-gate-secondary:hover:not(:disabled) {
+  border-color: #5a5a5a;
+  background: rgb(255 255 255 / 4%);
+}
+
+.land-gate-primary:disabled,
+.land-gate-secondary:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.land-gate-primary:focus-visible,
+.land-gate-secondary:focus-visible {
+  outline: 2px solid #ffb14a;
+  outline-offset: 3px;
+}
+
+.land-gate-back {
+  margin-top: 1.75rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
+.land-gate-back a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--dim);
+  text-underline-offset: 0.2em;
+}
+
+.land-gate-back a:hover {
+  text-decoration-color: var(--ink);
+}
+
+.land-island {
+  position: relative;
+  height: 100svh;
+  min-height: 100svh;
+  background: #111;
+}
+
+.land-island-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  max-width: calc(100% - 2rem);
+  margin: 1.25rem;
+}
+
+.land-island-eyebrow {
+  margin-bottom: 0.35rem;
+  color: #ffb14a;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.land-island-name {
+  color: var(--ink);
+  font-size: clamp(1.35rem, 3.5vw, 1.9rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.land-island-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.55rem;
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+
+.land-island-nav a {
+  color: #d4d4d4;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 177 74 / 40%);
+  text-underline-offset: 0.2em;
+}
+
+.land-island-nav a:hover {
+  color: #ffb14a;
+  text-decoration-color: #ffb14a;
+}
+
+@keyframes land-gate-rise {
+  from {
+    opacity: 0;
+    transform: translateY(1.1rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes land-gate-pulse {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .land-gate-panel,
+  .land-gate-glow {
+    animation: none;
+  }
+}
+
 .not-found {
   display: flex;
   flex-direction: column;
@@ -1044,7 +1338,8 @@ html.hero-intro .hero-flow-links a {
   font-weight: 600;
 }
 
-.balls-debug-panel input {
+.balls-debug-panel input,
+.balls-debug-panel select {
   width: 100%;
   padding: 0.45rem 0.55rem;
   border: 1px solid #333;
@@ -1054,6 +1349,19 @@ html.hero-intro .hero-flow-links a {
   font: inherit;
   font-size: 0.9rem;
   font-weight: 500;
+}
+
+.balls-debug-panel select {
+  cursor: pointer;
+}
+
+.terrain-debug-stage {
+  background: #111;
+}
+
+.terrain-debug-stage .terrain-stage {
+  position: absolute;
+  inset: 0;
 }
 
 .balls-debug-estimate {

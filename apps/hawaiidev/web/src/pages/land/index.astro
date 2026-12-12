@@ -1,0 +1,23 @@
+---
+import LandGate from "../../components/LandGate";
+import { site } from "../../data/site";
+import "../../styles/global.css";
+---
+
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content={`View your land — enter a username to open a seeded island on ${site.brandAt}${site.brand}`}
+    />
+    <title>Your land — {site.brandAt}{site.brand}</title>
+  </head>
+  <body class="land-body">
+    <main>
+      <LandGate client:load />
+    </main>
+  </body>
+</html>
