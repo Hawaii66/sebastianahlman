@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { noteProjectJump, scrollToElement } from "../animations";
+import gsap from "gsap";
+import {
+  noteProjectJump,
+  prefersReducedMotion,
+  scrollToElement,
+} from "../animations";
 import type { Project } from "../data/site";
 
 type Props = {
   projects: Project[];
   heading: string;
+  loveOfGame: string;
+  scrollLabel: string;
   readMoreLabel: string;
   visitLabel: string;
 };
@@ -12,13 +19,17 @@ type Props = {
 export default function ProjectsRail({
   projects,
   heading,
+  loveOfGame,
+  scrollLabel,
   readMoreLabel,
   visitLabel,
 }: Props) {
   const introRef = useRef<HTMLElement | null>(null);
+  const scrollCueRef = useRef<HTMLParagraphElement | null>(null);
   const slideRefs = useRef<Array<HTMLElement | null>>([]);
   const [active, setActive] = useState<number | "header">("header");
   const [inView, setInView] = useState(false);
+  const [scrollShown, setScrollShown] = useState(false);
 
   useEffect(() => {
     const nodes = [
@@ -80,6 +91,47 @@ export default function ProjectsRail({
     };
   }, [projects.length]);
 
+  useEffect(() => {
+    const intro = introRef.current;
+    const scrollCue = scrollCueRef.current;
+    if (!intro || !scrollCue) return;
+
+    if (prefersReducedMotion()) {
+      gsap.set(scrollCue, { autoAlpha: 1, y: 0 });
+      setScrollShown(true);
+      return;
+    }
+
+    gsap.set(scrollCue, { autoAlpha: 0, y: 10 });
+
+    const visibility = new IntersectionObserver(
+      (records) => {
+        for (const record of records) {
+          if (record.isIntersecting && record.intersectionRatio >= 0.45) {
+            setScrollShown(true);
+            gsap.to(scrollCue, {
+              autoAlpha: 1,
+              y: 0,
+              duration: 0.45,
+              ease: "power2.out",
+              overwrite: true,
+            });
+          } else if (!record.isIntersecting) {
+            setScrollShown(false);
+            gsap.set(scrollCue, { autoAlpha: 0, y: 10 });
+          }
+        }
+      },
+      { threshold: [0, 0.45, 0.7, 1] },
+    );
+    visibility.observe(intro);
+
+    return () => {
+      visibility.disconnect();
+      gsap.killTweensOf(scrollCue);
+    };
+  }, []);
+
   const jumpTo = (index: number | "header") => {
     const node =
       index === "header" ? introRef.current : slideRefs.current[index];
@@ -98,9 +150,32 @@ export default function ProjectsRail({
         data-index="header"
         aria-labelledby="projects-heading"
       >
-        <h2 id="projects-heading" className="projects-intro-title">
-          {heading}
-        </h2>
+        <div className="projects-intro-copy">
+          <h2 id="projects-heading" className="projects-intro-title">
+            {heading}
+          </h2>
+          <p className="projects-intro-line">{loveOfGame}</p>
+        </div>
+        <div className="projects-scroll-anchor">
+          <p
+            ref={scrollCueRef}
+            className={
+              scrollShown ? "projects-scroll is-shown" : "projects-scroll"
+            }
+          >
+            <span>{scrollLabel}</span>
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M8 3.5v8.2M4.8 8.6 8 11.8l3.2-3.2"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </p>
+        </div>
       </section>
       {projects.map((project, index) => (
         <article

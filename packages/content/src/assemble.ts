@@ -188,6 +188,8 @@ export const hawaiidevSite: HawaiidevSite = {
   balls: { ...ui.hawaiidevUi.balls },
   flow: { ...ui.hawaiidevUi.flow },
   projectsHeading: ui.hawaiidevUi.projectsHeading,
+  loveOfGame,
+  scrollLabel: ui.hawaiidevUi.scrollLabel,
   stackHeading: ui.hawaiidevUi.stackHeading,
   readMoreLabel: ui.hawaiidevUi.readMoreLabel,
   visitLabel: ui.hawaiidevUi.visitLabel,
