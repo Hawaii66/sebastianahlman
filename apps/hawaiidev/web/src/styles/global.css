@@ -775,6 +775,12 @@ html.hero-intro .hero-flow-links a {
   outline-offset: 3px;
 }
 
+.balls-rerun:disabled {
+  opacity: 0.45;
+  cursor: default;
+  pointer-events: none;
+}
+
 .stack-section {
   display: flex;
   flex-direction: column;
