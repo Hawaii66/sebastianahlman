@@ -11,39 +11,52 @@ interface Props {
 }
 
 const { page } = Astro.props;
+const scrollLabel = Astro.currentLocale === "sv" ? "Scrolla" : "Scroll";
 ---
 
-<section class="hero" aria-labelledby="hero-name">
-  <div class="hero-layout">
-    <div class="hero-copy">
-      <div class="hero-name-row">
-        <h1 id="hero-name" class="hero-name">{page.name}</h1>
-      </div>
-      <a class="hero-email" href={`mailto:${page.email}`}>{page.email}</a>
-      <hr class="hero-divider" />
-      <div>
-        <p class="hero-program">{page.hero}</p>
-        <p class="hero-role">{page.role}</p>
-      </div>
-      <div class="actions">
-        <div class="action-with-note">
-          <a class="button primary" href={page.hawaiidev}>{page.hawaiidevLabel}</a>
-          <p class="action-note">{page.devWorkLabel}</p>
-        </div>
-      </div>
-    </div>
-    <BuildOrbit
-      client:load
-      portrait="/portrait.png"
-      portraitAlt={page.portraitAlt}
-      projects={page.orbit.map((project) => ({
-        name: project.name,
-        href: project.href,
-        image: project.image,
-      }))}
-    />
+<section class="hero hero-poster" aria-labelledby="hero-name">
+  <div class="hero-copy">
+    <h1 id="hero-name" class="hero-name">{page.name}</h1>
+    <p class="hero-program">{page.hero}</p>
+    <p class="hero-role">
+      <span>{page.role}</span>
+      <a class="hero-text-link" href={page.hawaiidev}>{page.hawaiidevLabel}</a>
+    </p>
+    <a class="hero-email" href={`mailto:${page.email}`}>{page.email}</a>
   </div>
+  <BuildOrbit
+    client:load
+    portrait="/portrait.png"
+    portraitAlt={page.portraitAlt}
+    projects={page.orbit.map((project) => ({
+      name: project.name,
+      href: project.href,
+      image: project.image,
+    }))}
+  />
+  <a class="hero-scroll" href="#now">
+    <span>{scrollLabel}</span>
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M8 3.5v8.2M4.8 8.6 8 11.8l3.2-3.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path>
+    </svg>
+  </a>
 </section>
+<script>
+  const cue = document.querySelector(".hero-scroll");
+  const next = document.getElementById("now");
+  if (cue && next) {
+    const hide = () => cue.classList.add("is-gone");
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce || window.scrollY > 12) hide();
+    const seen = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) hide();
+    }, { threshold: 0.15 });
+    seen.observe(next);
+    window.addEventListener("scroll", () => {
+      if (window.scrollY > 12) hide();
+    }, { passive: true });
+  }
+</script>
 
 <section id="now" aria-labelledby="now-heading">
   <h2 id="now-heading">{page.headings.now}</h2>
