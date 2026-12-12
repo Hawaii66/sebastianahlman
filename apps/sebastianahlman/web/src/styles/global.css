@@ -676,6 +676,114 @@ a.feature:hover h3 {
 
 }
 
+
+.hero-poster {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: calc(100svh - 3rem);
+  padding: 5.5rem 0 3.5rem;
+}
+
+.hero-poster .hero-mark {
+  position: absolute;
+  top: 0.25rem;
+  right: 0;
+  width: 4.75rem;
+  height: 6rem;
+  object-fit: cover;
+  object-position: 50% 30%;
+  border-radius: 0.65rem;
+}
+
+.hero-poster .hero-copy {
+  width: 100%;
+  min-width: 0;
+}
+
+.hero-poster .hero-name {
+  max-width: calc(100% - 5.5rem);
+  margin: 0;
+  font-size: clamp(3.15rem, 14vw, 4.5rem);
+  letter-spacing: -0.045em;
+  line-height: 0.86;
+}
+
+.hero-poster .hero-about {
+  max-width: 40rem;
+  margin: 1.15rem 0 0;
+  color: var(--muted);
+  font-family: var(--serif);
+  font-size: 1.35rem;
+  font-style: italic;
+  font-weight: 450;
+  line-height: 1.35;
+}
+
+.hero-poster .hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.5rem;
+  margin: 1rem 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.hero-poster .hero-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  margin-top: 1.35rem;
+}
+
+.hero-poster .hero-text-link,
+.hero-poster .hero-email {
+  margin: 0;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.hero-poster .hero-email {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.hero-poster .hero-text-link:hover,
+.hero-poster .hero-email:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.hero-poster .action-note {
+  margin-top: 0.35rem;
+}
+
+@media (max-width: 799px) {
+  .hero-poster .hero-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+  }
+
+  .hero-poster .hero-meta span[aria-hidden="true"] {
+    display: none;
+  }
+}
+
+@media (min-width: 800px) {
+  .hero-poster .hero-mark {
+    width: 6.5rem;
+    height: 8rem;
+  }
+
+  .hero-poster .hero-name {
+    max-width: 100%;
+    font-size: clamp(4.25rem, 12.5vw, 10.5rem);
+  }
+}
+
 @media print {
   .skip,
   .lang-bubble,
