@@ -1,11 +1,11 @@
 .beyond {
-  --beyond-card: #f4f4f5;
+  --beyond-card: var(--surface);
   --beyond-ink: var(--ink);
   --beyond-muted: var(--muted);
   --beyond-accent: var(--accent);
-  margin-inline: calc(50% - 50vw);
-  width: 100vw;
-  padding: 1.75rem max(1.25rem, calc((100vw - var(--content)) / 2)) 2rem;
+  width: 100%;
+  max-width: 100%;
+  padding: 1.75rem 0 2rem;
   border-bottom: 0 !important;
   background: transparent;
   color: var(--ink);
@@ -13,8 +13,8 @@
 }
 
 .beyond-inner {
-  width: min(var(--content), 100%);
-  margin-inline: auto;
+  width: 100%;
+  min-width: 0;
 }
 
 .beyond-head {
@@ -43,6 +43,7 @@
   position: relative;
   z-index: 2;
   overflow: hidden;
+  max-width: 100%;
   margin: 0 0 1.75rem;
   mask-image: linear-gradient(
     90deg,

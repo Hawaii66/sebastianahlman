@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import type { IconName } from "tech-stack-icons";
@@ -26,8 +26,31 @@ type Props = {
   bento: SkillBento;
 };
 
+function useResolvedTheme(): "light" | "dark" {
+  const [theme, setTheme] = useState<"light" | "dark">(() =>
+    typeof document !== "undefined" &&
+    document.documentElement.classList.contains("dark")
+      ? "dark"
+      : "light",
+  );
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const sync = () =>
+      setTheme(root.classList.contains("dark") ? "dark" : "light");
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, []);
+
+  return theme;
+}
+
 export default function SkillsBento({ bento }: Props) {
   const rootRef = useRef<HTMLUListElement>(null);
+  const theme = useResolvedTheme();
+  const iconVariant = theme === "dark" ? "dark" : "light";
 
   useEffect(() => {
     const root = rootRef.current;
@@ -85,7 +108,10 @@ export default function SkillsBento({ bento }: Props) {
               <li key={item.name} className="skills-logo" title={item.name}>
                 {item.logo ? (
                   <span className="skills-logo-icon">
-                    <StackIcon name={item.logo as IconName} variant="light" />
+                    <StackIcon
+                      name={item.logo as IconName}
+                      variant={iconVariant}
+                    />
                   </span>
                 ) : (
                   <span className="skills-logo-mark" aria-hidden="true">
