@@ -10,22 +10,29 @@ export function registerSkillsReveal(next: SkillsRevealApi | null) {
   if (next) next.setRevealed(open, true);
 }
 
-export function skillsRevealPrepare(enteringFrom: "above" | "below") {
-  open = enteringFrom === "below";
-  api?.setRevealed(open, true);
+/** Hide the stack while the page is scrolling in from above. */
+export function skillsRevealArm() {
+  open = false;
+  api?.setRevealed(false, true);
 }
 
-/** Returns true when the delta was used to scrub the skills reveal. */
+/** Play the stack fade once that page is the one on screen. */
+export function skillsRevealEnter() {
+  open = true;
+  api?.setRevealed(true);
+}
+
+/** Show the stack immediately when returning from the page below. */
+export function skillsRevealShow() {
+  open = true;
+  api?.setRevealed(true, true);
+}
+
+/** Returns true when the delta was used to start the skills reveal. */
 export function skillsRevealHandleDelta(delta: number): boolean {
   if (!api) return false;
   if (delta > 0 && !open) {
-    open = true;
-    api.setRevealed(true);
-    return true;
-  }
-  if (delta < 0 && open) {
-    open = false;
-    api.setRevealed(false);
+    skillsRevealEnter();
     return true;
   }
   return false;

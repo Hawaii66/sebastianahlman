@@ -1,4 +1,4 @@
-import { type BallAnimation, type BallColor } from "@sebastianahlman/verlet";
+import type { BallAnimation, BallColor } from "@sebastianahlman/verlet";
 import { useEffect, useRef } from "react";
 import { LoadBrandBalls } from "../lib/brand-balls-format";
 
@@ -33,13 +33,7 @@ function Draw(
       ? `rgba(${color.r}, ${color.g}, ${color.b}, ${(color.a / 255).toFixed(3)})`
       : `rgb(${Accent.r}, ${Accent.g}, ${Accent.b})`;
     context.beginPath();
-    context.arc(
-      x * scale,
-      (simH - y) * scale,
-      drawRadius,
-      0,
-      Math.PI * 2,
-    );
+    context.arc(x * scale, (simH - y) * scale, drawRadius, 0, Math.PI * 2);
     context.fill();
   }
 }
@@ -89,6 +83,7 @@ export default function BrandBalls({ src }: BrandBallsProps) {
     let frameAcc = 0;
     let last = performance.now();
     let alive = true;
+    let playing = false;
     let raf = 0;
     let frameDuration = 1 / 30;
 
@@ -113,8 +108,14 @@ export default function BrandBalls({ src }: BrandBallsProps) {
         console.error("Brand balls failed to load", error);
       });
 
+    const stopLoop = () => {
+      if (!raf) return;
+      cancelAnimationFrame(raf);
+      raf = 0;
+    };
+
     const tick = (now: number) => {
-      if (!alive) return;
+      if (!alive || !playing) return;
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
 
@@ -150,12 +151,36 @@ export default function BrandBalls({ src }: BrandBallsProps) {
 
       raf = requestAnimationFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
+
+    const setPlaying = (next: boolean) => {
+      if (playing === next) return;
+      playing = next;
+      if (!playing) {
+        stopLoop();
+        return;
+      }
+      last = performance.now();
+      raf = requestAnimationFrame(tick);
+    };
+
+    const host = mount.closest(".snap-panel") ?? mount;
+    const visibility = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        setPlaying(
+          Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.55),
+        );
+      },
+      { threshold: [0, 0.55, 1] },
+    );
+    visibility.observe(host);
 
     return () => {
       alive = false;
+      playing = false;
       restartRef.current = null;
-      cancelAnimationFrame(raf);
+      stopLoop();
+      visibility.disconnect();
       observer.disconnect();
     };
   }, [src]);
