@@ -1,17 +1,11 @@
 import {
-  BoidsConfigs,
-  CreateFlock,
-  DefaultCycle,
+  BindFlockCycle,
   type Flock,
   StepFlock,
 } from "@sebastianahlman/boids";
 import {
   ColorToRgb,
-  CreateWaterWaves,
-  GenerateTerrain,
-  GetCell,
   type Terrain,
-  TerrainConfigs,
   type WaterWaves,
 } from "@sebastianahlman/terrain";
 import { useEffect, useRef, useState } from "react";
@@ -34,9 +28,10 @@ import {
   WebGLRenderTarget,
   WebGLRenderer,
 } from "three";
+import { addQuad } from "./terrain-mesh-data";
+import type { WorldPayload } from "./terrain-world";
 
 const DefaultSeed = "default";
-const DefaultType = "Grass";
 const ViewDirection = new Vector3(0.5, 0.62, 1).normalize();
 const Direction = new Vector3();
 const MinPolar = 0.18;
@@ -44,15 +39,6 @@ const MaxPolar = Math.PI / 2 - 0.05;
 const WaveLoopMs = 24000;
 const MapEdgeDrop = 5;
 const MapEdgeColor = "#808080";
-const FlightHeadroom = 10;
-const CruiseHeadroom = 2;
-const FamilyMinSize = 30;
-const FamilyMaxSize = 90;
-const FlockMaxSpeed = 16;
-const FlockMinSpeed = 7;
-const EdgeMargin = 48;
-const EdgeWeight = 5;
-const Horizontal = 0.2;
 const OrbitSpin = 0.12;
 const OrbitFit = 0.82;
 const RerollDuration = 0.55;
@@ -81,14 +67,6 @@ const BirdPalette = [
 type Bounds = {
   center: Vector3;
   size: Vector3;
-};
-
-type WaterCorner = {
-  x: number;
-  y: number;
-  z: number;
-  cell: number | null;
-  above?: boolean;
 };
 
 type WaterSurface = {
@@ -144,67 +122,11 @@ type RerollAnim = {
   next: WorldBundle;
 };
 
-function terrainPeak(terrain: Terrain): number {
-  let peak = 0;
-  for (const cell of terrain.cells) {
-    if (cell.height > peak) {
-      peak = cell.height;
-    }
-  }
-  return peak;
-}
-
-function flightSize(terrain: Terrain, peak: number) {
-  return {
-    width: terrain.size.width,
-    height: peak + FlightHeadroom,
-    depth: terrain.size.height,
-  };
-}
-
 function groundAt(terrain: Terrain, x: number, z: number): number {
   const { width, height } = terrain.size;
   const ix = Math.min(width - 1, Math.max(0, Math.floor(x)));
   const iz = Math.min(height - 1, Math.max(0, Math.floor(z)));
   return terrain.cells[iz * width + ix]?.height ?? 0;
-}
-
-function randomFamilies(): number[] {
-  const familyCount = 1 + Math.floor(Math.random() * 10);
-  const span = FamilyMaxSize - FamilyMinSize + 1;
-  const families: number[] = [];
-  for (let i = 0; i < familyCount; i++) {
-    families.push(FamilyMinSize + Math.floor(Math.random() * span));
-  }
-  return families;
-}
-
-function flockFor(terrain: Terrain, seed: string): Flock {
-  const config = BoidsConfigs[0];
-  if (!config) {
-    throw new Error("No boids configs");
-  }
-  const options = config.value();
-  const peak = terrainPeak(terrain);
-  const families = randomFamilies();
-  return CreateFlock({
-    ...options,
-    seed,
-    count: families.reduce((sum, n) => sum + n, 0),
-    families,
-    size: flightSize(terrain, peak),
-    cruiseHeight: peak + CruiseHeadroom,
-    steering: {
-      ...options.steering,
-      maxSpeed: FlockMaxSpeed,
-      minSpeed: FlockMinSpeed,
-      level: Horizontal,
-      bounds: { weight: EdgeWeight, margin: EdgeMargin },
-    },
-    ground: (x, z) => groundAt(terrain, x, z),
-    water: (x, z) => groundAt(terrain, x, z) <= 0,
-    cycle: DefaultCycle,
-  });
 }
 
 function birdGeometry(): ConeGeometry {
@@ -307,33 +229,6 @@ function disposeBirds(mesh: InstancedMesh) {
   mesh.removeFromParent();
 }
 
-function terrainFor(type: string, seed: string): Terrain {
-  const config =
-    TerrainConfigs.find((entry) => entry.key === type) ?? TerrainConfigs[0];
-  if (!config) {
-    throw new Error("No terrain configs");
-  }
-  return GenerateTerrain(config.value(seed));
-}
-
-function cellTables(terrain: Terrain): {
-  heights: Float32Array;
-  colors: Float32Array;
-} {
-  const count = terrain.size.width * terrain.size.height;
-  const heights = new Float32Array(count);
-  const colors = new Float32Array(count * 3);
-  for (const cell of terrain.cells) {
-    const index = cell.position.y * terrain.size.width + cell.position.x;
-    heights[index] = cell.height;
-    const [red, green, blue] = ColorToRgb(cell.color);
-    colors[index * 3] = red;
-    colors[index * 3 + 1] = green;
-    colors[index * 3 + 2] = blue;
-  }
-  return { heights, colors };
-}
-
 function copyColors(target: Float32Array, source: Float32Array, cell: number) {
   const offset = cell * 3;
   target[offset] = source[offset] ?? 0;
@@ -341,236 +236,85 @@ function copyColors(target: Float32Array, source: Float32Array, cell: number) {
   target[offset + 2] = source[offset + 2] ?? 0;
 }
 
-function addVertex(
-  positions: Float32Array,
-  colors: Float32Array,
-  cursor: number,
-  x: number,
-  y: number,
-  z: number,
-  red: number,
-  green: number,
-  blue: number,
-): number {
-  const offset = cursor * 3;
-  positions[offset] = x;
-  positions[offset + 1] = y;
-  positions[offset + 2] = z;
-  colors[offset] = red;
-  colors[offset + 1] = green;
-  colors[offset + 2] = blue;
-  return cursor + 1;
-}
-
-function addQuad(
-  positions: Float32Array,
-  colors: Float32Array,
-  cursor: number,
-  ax: number,
-  ay: number,
-  az: number,
-  bx: number,
-  by: number,
-  bz: number,
-  cx: number,
-  cy: number,
-  cz: number,
-  dx: number,
-  dy: number,
-  dz: number,
-  red: number,
-  green: number,
-  blue: number,
-): number {
-  let next = cursor;
-  next = addVertex(positions, colors, next, ax, ay, az, red, green, blue);
-  next = addVertex(positions, colors, next, bx, by, bz, red, green, blue);
-  next = addVertex(positions, colors, next, cx, cy, cz, red, green, blue);
-  next = addVertex(positions, colors, next, ax, ay, az, red, green, blue);
-  next = addVertex(positions, colors, next, cx, cy, cz, red, green, blue);
-  next = addVertex(positions, colors, next, dx, dy, dz, red, green, blue);
-  return next;
-}
-
-function neighborLevel(
-  terrain: Terrain,
-  x: number,
-  y: number,
-  amplitudes: Float32Array,
-): number {
-  const cell = GetCell(terrain, { x, y });
-  if (!cell) {
-    return 0;
-  }
-  if (cell.height !== 0) {
-    return cell.height;
-  }
-  return -(amplitudes[y * terrain.size.width + x] ?? 0);
-}
-
-function terracedGeometry(
-  terrain: Terrain,
-  amplitudes: Float32Array,
-): BufferGeometry {
-  const { width, height } = terrain.size;
-  const cellColors = new Float32Array(width * height * 3);
-
-  for (const cell of terrain.cells) {
-    const index = cell.position.y * width + cell.position.x;
-    const [red, green, blue] = ColorToRgb(cell.color);
-    cellColors[index * 3] = red;
-    cellColors[index * 3 + 1] = green;
-    cellColors[index * 3 + 2] = blue;
-  }
-
-  const maxVertices = width * height * 30;
-  const positions = new Float32Array(maxVertices * 3);
-  const colors = new Float32Array(maxVertices * 3);
-  let cursor = 0;
-
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const level = GetCell(terrain, { x, y })?.height ?? 0;
-      if (level === 0) {
-        continue;
-      }
-      const colorIndex = (y * width + x) * 3;
-      const red = cellColors[colorIndex] ?? 0;
-      const green = cellColors[colorIndex + 1] ?? 0;
-      const blue = cellColors[colorIndex + 2] ?? 0;
-
-      cursor = addQuad(
-        positions,
-        colors,
-        cursor,
-        x,
-        level,
-        y,
-        x,
-        level,
-        y + 1,
-        x + 1,
-        level,
-        y + 1,
-        x + 1,
-        level,
-        y,
-        red,
-        green,
-        blue,
-      );
-
-      const east = neighborLevel(terrain, x + 1, y, amplitudes);
-      if (level > east) {
-        cursor = addQuad(
-          positions,
-          colors,
-          cursor,
-          x + 1,
-          east,
-          y,
-          x + 1,
-          level,
-          y,
-          x + 1,
-          level,
-          y + 1,
-          x + 1,
-          east,
-          y + 1,
-          red,
-          green,
-          blue,
-        );
-      }
-
-      const west = neighborLevel(terrain, x - 1, y, amplitudes);
-      if (level > west) {
-        cursor = addQuad(
-          positions,
-          colors,
-          cursor,
-          x,
-          west,
-          y + 1,
-          x,
-          level,
-          y + 1,
-          x,
-          level,
-          y,
-          x,
-          west,
-          y,
-          red,
-          green,
-          blue,
-        );
-      }
-
-      const south = neighborLevel(terrain, x, y + 1, amplitudes);
-      if (level > south) {
-        cursor = addQuad(
-          positions,
-          colors,
-          cursor,
-          x,
-          south,
-          y + 1,
-          x + 1,
-          south,
-          y + 1,
-          x + 1,
-          level,
-          y + 1,
-          x,
-          level,
-          y + 1,
-          red,
-          green,
-          blue,
-        );
-      }
-
-      const north = neighborLevel(terrain, x, y - 1, amplitudes);
-      if (level > north) {
-        cursor = addQuad(
-          positions,
-          colors,
-          cursor,
-          x + 1,
-          north,
-          y,
-          x,
-          north,
-          y,
-          x,
-          level,
-          y,
-          x + 1,
-          level,
-          y,
-          red,
-          green,
-          blue,
-        );
-      }
-    }
-  }
-
+function hydrateLandGeometry(payload: WorldPayload): BufferGeometry {
   const geometry = new BufferGeometry();
   geometry.setAttribute(
     "position",
-    new Float32BufferAttribute(positions.slice(0, cursor * 3), 3),
+    new Float32BufferAttribute(payload.land.positions, 3),
   );
   geometry.setAttribute(
     "color",
-    new Float32BufferAttribute(colors.slice(0, cursor * 3), 3),
+    new Float32BufferAttribute(payload.land.colors, 3),
   );
   geometry.computeVertexNormals();
-  geometry.translate(-width / 2, 0, -height / 2);
   geometry.computeBoundingBox();
   return geometry;
+}
+
+function hydrateWaterSurface(payload: WorldPayload): WaterSurface {
+  const { water } = payload;
+  const geometry = new BufferGeometry();
+  const attribute = new Float32BufferAttribute(water.positions, 3);
+  if (water.positions.length > 0) {
+    attribute.setUsage(DynamicDrawUsage);
+    geometry.setAttribute("position", attribute);
+    geometry.setAttribute(
+      "color",
+      new Float32BufferAttribute(water.colors, 3),
+    );
+    geometry.setAttribute(
+      "normal",
+      new Float32BufferAttribute(water.normals, 3),
+    );
+    geometry.computeBoundingSphere();
+  }
+  return {
+    geometry,
+    positions: attribute.array as Float32Array,
+    attribute,
+    bindingVertex: water.bindingVertex,
+    bindingCell: water.bindingCell,
+    bindingAbove: water.bindingAbove,
+  };
+}
+
+function hydrateFlock(payload: WorldPayload): Flock {
+  const { terrain, flock: data, seed } = payload;
+  const flock: Flock = {
+    boids: data.boids,
+    size: data.size,
+    steering: data.steering,
+    time: data.time,
+    cycle: data.cycle,
+    ground: (x, z) => groundAt(terrain, x, z),
+    water: (x, z) => groundAt(terrain, x, z) <= 0,
+    cruiseHeight: data.cruiseHeight,
+  };
+  BindFlockCycle(flock, seed);
+  return flock;
+}
+
+function hydrateBounds(payload: WorldPayload): Bounds {
+  const [cx, cy, cz] = payload.bounds.center;
+  const [sx, sy, sz] = payload.bounds.size;
+  return {
+    center: new Vector3(cx, cy, cz),
+    size: new Vector3(sx, sy, sz),
+  };
+}
+
+function hydrateWorld(payload: WorldPayload): WorldBundle {
+  return {
+    seed: payload.seed,
+    terrain: payload.terrain,
+    waves: payload.waves,
+    landGeometry: hydrateLandGeometry(payload),
+    heights: payload.heights,
+    colors: payload.colors,
+    water: hydrateWaterSurface(payload),
+    flock: hydrateFlock(payload),
+    bounds: hydrateBounds(payload),
+  };
 }
 
 function edgeSkirtGeometry(width: number, height: number): BufferGeometry {
@@ -672,244 +416,6 @@ function edgeSkirtGeometry(width: number, height: number): BufferGeometry {
   geometry.computeVertexNormals();
   geometry.translate(-width / 2, 0, -height / 2);
   return geometry;
-}
-
-function waterKind(
-  terrain: Terrain,
-  x: number,
-  y: number,
-): "out" | "water" | "land" {
-  const cell = GetCell(terrain, { x, y });
-  if (!cell) {
-    return "out";
-  }
-  return cell.height === 0 ? "water" : "land";
-}
-
-function addWaterQuad(
-  positions: number[],
-  colors: number[],
-  normals: number[],
-  bindingVertex: number[],
-  bindingCell: number[],
-  bindingAbove: number[],
-  corners: readonly [WaterCorner, WaterCorner, WaterCorner, WaterCorner],
-  red: number,
-  green: number,
-  blue: number,
-  nx: number,
-  ny: number,
-  nz: number,
-) {
-  for (const cornerIndex of [0, 1, 2, 0, 2, 3]) {
-    const corner = corners[cornerIndex];
-    const vertex = positions.length / 3;
-    positions.push(corner.x, corner.y, corner.z);
-    colors.push(red, green, blue);
-    normals.push(nx, ny, nz);
-    if (corner.cell !== null) {
-      bindingVertex.push(vertex);
-      bindingCell.push(corner.cell);
-      bindingAbove.push(corner.above ? 1 : 0);
-    }
-  }
-}
-
-function createWaterSurface(terrain: Terrain): WaterSurface {
-  const { width, height } = terrain.size;
-  const positions: number[] = [];
-  const colors: number[] = [];
-  const normals: number[] = [];
-  const bindingVertex: number[] = [];
-  const bindingCell: number[] = [];
-  const bindingAbove: number[] = [];
-
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const index = y * width + x;
-      const cell = terrain.cells[index];
-      if (cell?.height !== 0) {
-        continue;
-      }
-      const [red, green, blue] = ColorToRgb(cell.color);
-      addWaterQuad(
-        positions,
-        colors,
-        normals,
-        bindingVertex,
-        bindingCell,
-        bindingAbove,
-        [
-          { x, y: 0, z: y, cell: index },
-          { x, y: 0, z: y + 1, cell: index },
-          { x: x + 1, y: 0, z: y + 1, cell: index },
-          { x: x + 1, y: 0, z: y, cell: index },
-        ],
-        red,
-        green,
-        blue,
-        0,
-        1,
-        0,
-      );
-
-      const east = waterKind(terrain, x + 1, y);
-      if (east === "water") {
-        addWaterQuad(
-          positions,
-          colors,
-          normals,
-          bindingVertex,
-          bindingCell,
-          bindingAbove,
-          [
-            { x: x + 1, y: 0, z: y, cell: index },
-            { x: x + 1, y: 0, z: y, cell: index + 1 },
-            { x: x + 1, y: 0, z: y + 1, cell: index + 1 },
-            { x: x + 1, y: 0, z: y + 1, cell: index },
-          ],
-          red,
-          green,
-          blue,
-          1,
-          0,
-          0,
-        );
-      } else if (east === "out") {
-        addWaterQuad(
-          positions,
-          colors,
-          normals,
-          bindingVertex,
-          bindingCell,
-          bindingAbove,
-          [
-            { x: x + 1, y: 0, z: y, cell: null },
-            { x: x + 1, y: 0, z: y, cell: index, above: true },
-            { x: x + 1, y: 0, z: y + 1, cell: index, above: true },
-            { x: x + 1, y: 0, z: y + 1, cell: null },
-          ],
-          red,
-          green,
-          blue,
-          1,
-          0,
-          0,
-        );
-      }
-
-      const south = waterKind(terrain, x, y + 1);
-      if (south === "water") {
-        addWaterQuad(
-          positions,
-          colors,
-          normals,
-          bindingVertex,
-          bindingCell,
-          bindingAbove,
-          [
-            { x, y: 0, z: y + 1, cell: index },
-            { x: x + 1, y: 0, z: y + 1, cell: index },
-            { x: x + 1, y: 0, z: y + 1, cell: index + width },
-            { x, y: 0, z: y + 1, cell: index + width },
-          ],
-          red,
-          green,
-          blue,
-          0,
-          0,
-          1,
-        );
-      } else if (south === "out") {
-        addWaterQuad(
-          positions,
-          colors,
-          normals,
-          bindingVertex,
-          bindingCell,
-          bindingAbove,
-          [
-            { x, y: 0, z: y + 1, cell: null },
-            { x: x + 1, y: 0, z: y + 1, cell: null },
-            { x: x + 1, y: 0, z: y + 1, cell: index, above: true },
-            { x, y: 0, z: y + 1, cell: index, above: true },
-          ],
-          red,
-          green,
-          blue,
-          0,
-          0,
-          1,
-        );
-      }
-
-      if (waterKind(terrain, x - 1, y) === "out") {
-        addWaterQuad(
-          positions,
-          colors,
-          normals,
-          bindingVertex,
-          bindingCell,
-          bindingAbove,
-          [
-            { x, y: 0, z: y + 1, cell: null },
-            { x, y: 0, z: y + 1, cell: index, above: true },
-            { x, y: 0, z: y, cell: index, above: true },
-            { x, y: 0, z: y, cell: null },
-          ],
-          red,
-          green,
-          blue,
-          -1,
-          0,
-          0,
-        );
-      }
-
-      if (waterKind(terrain, x, y - 1) === "out") {
-        addWaterQuad(
-          positions,
-          colors,
-          normals,
-          bindingVertex,
-          bindingCell,
-          bindingAbove,
-          [
-            { x: x + 1, y: 0, z: y, cell: null },
-            { x, y: 0, z: y, cell: null },
-            { x, y: 0, z: y, cell: index, above: true },
-            { x: x + 1, y: 0, z: y, cell: index, above: true },
-          ],
-          red,
-          green,
-          blue,
-          0,
-          0,
-          -1,
-        );
-      }
-    }
-  }
-
-  const geometry = new BufferGeometry();
-  const attribute = new Float32BufferAttribute(positions, 3);
-  if (positions.length > 0) {
-    attribute.setUsage(DynamicDrawUsage);
-    geometry.setAttribute("position", attribute);
-    geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
-    geometry.setAttribute("normal", new Float32BufferAttribute(normals, 3));
-    geometry.translate(-width / 2, 0, -height / 2);
-    geometry.computeBoundingSphere();
-  }
-
-  return {
-    geometry,
-    positions: attribute.array as Float32Array,
-    attribute,
-    bindingVertex: Uint32Array.from(bindingVertex),
-    bindingCell: Uint32Array.from(bindingCell),
-    bindingAbove: Uint8Array.from(bindingAbove),
-  };
 }
 
 function applyWater(playback: WaterPlayback, timeMs: number) {
@@ -1190,40 +696,6 @@ function stepReroll(anim: RerollAnim, now: number): boolean {
   return done;
 }
 
-function boundsFor(landGeometry: BufferGeometry, flock: Flock): Bounds {
-  const box = landGeometry.boundingBox;
-  if (!box) {
-    throw new Error("Terrain mesh has no bounds");
-  }
-  const center = box.getCenter(new Vector3());
-  const size = box.getSize(new Vector3());
-  const bottom = Math.min(box.min.y, -MapEdgeDrop);
-  const ceiling = flock.size.height;
-  center.y = (bottom + ceiling) / 2;
-  size.y = Math.max(size.y, ceiling - bottom);
-  return { center, size };
-}
-
-function prepareWorld(seed: string): WorldBundle {
-  const terrain = terrainFor(DefaultType, seed);
-  const waves = CreateWaterWaves(terrain, seed);
-  const landGeometry = terracedGeometry(terrain, waves.amplitudes);
-  const { heights, colors } = cellTables(terrain);
-  const water = createWaterSurface(terrain);
-  const flock = flockFor(terrain, seed);
-  return {
-    seed,
-    terrain,
-    waves,
-    landGeometry,
-    heights,
-    colors,
-    water,
-    flock,
-    bounds: boundsFor(landGeometry, flock),
-  };
-}
-
 function syncDirection(azimuth: number, polar: number) {
   const sinPolar = Math.sin(polar);
   Direction.set(
@@ -1277,10 +749,24 @@ function cancelIdle(handle: number) {
   window.clearTimeout(handle);
 }
 
-export default function TerrainScene() {
+type TerrainSceneProps = {
+  seed?: string;
+  /** Force a TerrainConfigs key; omit to pick from seed weights. */
+  type?: string;
+  allowReroll?: boolean;
+};
+
+export default function TerrainScene({
+  seed = DefaultSeed,
+  type,
+  allowReroll = true,
+}: TerrainSceneProps) {
   const [busy, setBusy] = useState(false);
   const mountRef = useRef<HTMLDivElement>(null);
   const rerollRef = useRef<() => void>(() => {});
+  const initialSeed = seed.trim() || DefaultSeed;
+  const typeOverride = type?.trim() || undefined;
+  const canReroll = allowReroll;
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -1353,7 +839,48 @@ export default function TerrainScene() {
     let disposeTimer = 0;
     let releaseIdle = 0;
     let precomputeTimer = 0;
-    let precomputeIdle = 0;
+    let precomputePromise: Promise<WorldBundle> | null = null;
+    let awaitingReroll = false;
+    let nextRequestId = 1;
+    const pendingRequests = new Map<
+      number,
+      {
+        resolve: (world: WorldBundle) => void;
+        reject: (error: Error) => void;
+      }
+    >();
+
+    const worker = new Worker(new URL("./terrain.worker.ts", import.meta.url), {
+      type: "module",
+    });
+
+    worker.onmessage = (event: MessageEvent<WorldPayload>) => {
+      const entry = pendingRequests.get(event.data.id);
+      if (!entry) {
+        return;
+      }
+      pendingRequests.delete(event.data.id);
+      entry.resolve(hydrateWorld(event.data));
+    };
+
+    worker.onerror = () => {
+      for (const [id, entry] of pendingRequests) {
+        pendingRequests.delete(id);
+        entry.reject(new Error("Terrain worker failed"));
+      }
+    };
+
+    const requestWorld = (nextSeed: string): Promise<WorldBundle> => {
+      const id = nextRequestId++;
+      return new Promise((resolve, reject) => {
+        pendingRequests.set(id, { resolve, reject });
+        worker.postMessage({
+          id,
+          seed: nextSeed,
+          type: typeOverride,
+        });
+      });
+    };
 
     const syncWarmTarget = () => {
       const width = Math.max(1, renderer.domElement.width);
@@ -1616,35 +1143,73 @@ export default function TerrainScene() {
       }
     };
 
-    const cancelPrecompute = () => {
+    const cancelPrecomputeTimer = () => {
       if (precomputeTimer) {
         window.clearTimeout(precomputeTimer);
         precomputeTimer = 0;
       }
-      if (precomputeIdle) {
-        cancelIdle(precomputeIdle);
-        precomputeIdle = 0;
+    };
+
+    let startReroll = () => {};
+
+    const onPrecomputeReady = (
+      promise: Promise<WorldBundle>,
+      world: WorldBundle,
+    ) => {
+      if (precomputePromise !== promise) {
+        return;
+      }
+      precomputePromise = null;
+      if (disposed || reroll) {
+        return;
+      }
+      nextWorld = world;
+      warmStandby(world);
+      if (awaitingReroll) {
+        awaitingReroll = false;
+        startReroll();
       }
     };
 
+    const beginPrecompute = (seed: string) => {
+      if (disposed || nextWorld || reroll || precomputePromise) {
+        return;
+      }
+      const promise = requestWorld(seed);
+      precomputePromise = promise;
+      void promise
+        .then((world) => {
+          onPrecomputeReady(promise, world);
+        })
+        .catch(() => {
+          if (precomputePromise === promise) {
+            precomputePromise = null;
+          }
+          if (awaitingReroll && !disposed) {
+            awaitingReroll = false;
+            setBusy(false);
+          }
+        });
+    };
+
     const queuePrecompute = () => {
-      if (disposed || precomputeTimer || precomputeIdle || nextWorld || reroll) {
+      if (
+        !canReroll ||
+        disposed ||
+        precomputeTimer ||
+        nextWorld ||
+        reroll ||
+        precomputePromise ||
+        awaitingReroll
+      ) {
         return;
       }
       precomputeTimer = window.setTimeout(() => {
         precomputeTimer = 0;
-        if (disposed || nextWorld || reroll) {
+        if (disposed || nextWorld || reroll || precomputePromise) {
           return;
         }
-        precomputeIdle = scheduleIdle(() => {
-          precomputeIdle = 0;
-          if (disposed || nextWorld || reroll) {
-            return;
-          }
-          const world = prepareWorld(nextTerrainSeed());
-          nextWorld = world;
-          warmStandby(world);
-        });
+        beginPrecompute(nextTerrainSeed());
       }, PrecomputeDelayMs);
     };
 
@@ -1679,18 +1244,37 @@ export default function TerrainScene() {
       }
     };
 
-    const startReroll = () => {
-      if (disposed || reroll || !current || birdFade.phase !== "idle") {
+    startReroll = () => {
+      if (
+        disposed ||
+        reroll ||
+        !current ||
+        birdFade.phase !== "idle" ||
+        awaitingReroll
+      ) {
         return;
       }
-      cancelPrecompute();
-      const upcoming = nextWorld ?? prepareWorld(nextTerrainSeed());
+      cancelPrecomputeTimer();
+
+      if (!nextWorld) {
+        if (!disposed) {
+          setBusy(true);
+        }
+        awaitingReroll = true;
+        beginPrecompute(nextTerrainSeed());
+        return;
+      }
+
+      const upcoming = nextWorld;
       nextWorld = null;
 
       if (!EnableRerollAnim) {
         commitWorld(upcoming);
         if (EnableBirds) {
           attachBirds(upcoming.flock, 1);
+        }
+        if (!disposed) {
+          setBusy(false);
         }
         queuePrecompute();
         return;
@@ -1880,15 +1464,36 @@ export default function TerrainScene() {
     observer.observe(mount);
     resize();
 
-    const initial = prepareWorld(DefaultSeed);
-    commitWorld(initial, true);
-    attachBirds(initial.flock, 1);
-    queuePrecompute();
+    setBusy(true);
+    void requestWorld(initialSeed)
+      .then((initial) => {
+        if (disposed) {
+          return;
+        }
+        commitWorld(initial, true);
+        attachBirds(initial.flock, 1);
+        setBusy(false);
+        if (canReroll) {
+          queuePrecompute();
+        }
+      })
+      .catch(() => {
+        if (!disposed) {
+          setBusy(false);
+        }
+      });
 
     return () => {
       disposed = true;
+      awaitingReroll = false;
+      precomputePromise = null;
       cancelAnimationFrame(animation);
-      cancelPrecompute();
+      cancelPrecomputeTimer();
+      for (const [id, entry] of pendingRequests) {
+        pendingRequests.delete(id);
+        entry.reject(new Error("Terrain scene disposed"));
+      }
+      worker.terminate();
       cancelRetainedRelease();
       flushDeferredDispose();
       observer.disconnect();
@@ -1934,33 +1539,35 @@ export default function TerrainScene() {
       renderer.dispose();
       canvas.remove();
     };
-  }, []);
+  }, [canReroll, initialSeed, typeOverride]);
 
   return (
     <div className="terrain-stage">
       <div ref={mountRef} className="terrain-mount" />
-      <button
-        type="button"
-        className="balls-rerun terrain-reroll"
-        aria-label="Reroll terrain"
-        disabled={busy}
-        onClick={() => rerollRef.current()}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          width="18"
-          height="18"
-          aria-hidden="true"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+      {canReroll ? (
+        <button
+          type="button"
+          className="balls-rerun terrain-reroll"
+          aria-label="Reroll terrain"
+          disabled={busy}
+          onClick={() => rerollRef.current()}
         >
-          <path d="M21 12a9 9 0 1 1-2.6-6.3" />
-          <path d="M21 3v6h-6" />
-        </svg>
-      </button>
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M21 12a9 9 0 1 1-2.6-6.3" />
+            <path d="M21 3v6h-6" />
+          </svg>
+        </button>
+      ) : null}
     </div>
   );
 }

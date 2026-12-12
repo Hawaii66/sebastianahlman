@@ -1,0 +1,23 @@
+---
+import LandIsland from "../../components/LandIsland";
+import { site } from "../../data/site";
+import "../../styles/global.css";
+---
+
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content={`View a seeded island on ${site.brandAt}${site.brand}`}
+    />
+    <title>Island — {site.brandAt}{site.brand}</title>
+  </head>
+  <body class="land-body">
+    <main class="land-island">
+      <LandIsland client:only="react" />
+    </main>
+  </body>
+</html>

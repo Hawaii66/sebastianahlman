@@ -8,6 +8,7 @@ export {
 } from "./cycle";
 export {
   ApplySteering,
+  BindFlockCycle,
   CreateFlock,
   FlockAlign,
   FlockPhase,

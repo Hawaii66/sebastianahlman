@@ -923,14 +923,20 @@ export function CreateFlock(options: BoidsOptions): Flock {
     water,
     cruiseHeight,
   };
-  if (flock.cycle) {
-    const cycleRandom =
-      options.seed === undefined
-        ? Math.random
-        : Mulberry32(HashSeed(`${options.seed}:cycle`));
-    scripts.set(flock, CreateScript(cycleRandom, flock.cycle.period));
-  }
+  BindFlockCycle(flock, options.seed);
   return flock;
+}
+
+/** Attach cycle script state after transferring a flock across threads. */
+export function BindFlockCycle(flock: Flock, seed?: string): void {
+  if (!flock.cycle) {
+    return;
+  }
+  const cycleRandom =
+    seed === undefined
+      ? Math.random
+      : Mulberry32(HashSeed(`${seed}:cycle`));
+  scripts.set(flock, CreateScript(cycleRandom, flock.cycle.period));
 }
 
 function SanitizeCruise(
