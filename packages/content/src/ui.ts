@@ -95,6 +95,7 @@ export const hawaiidevUi = {
     line: "Autoscaling discrete-event process graph that grows capacity at bottlenecks",
   },
   projectsHeading: "Projects",
+  scrollLabel: "Scroll",
   stackHeading: "Tech stack",
   readMoreLabel: "Read more",
   visitLabel: "Visit",

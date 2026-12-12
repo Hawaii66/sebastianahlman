@@ -197,6 +197,8 @@ export type HawaiidevSite = {
   balls: { title: string; line: string };
   flow: { title: string; line: string };
   projectsHeading: string;
+  loveOfGame: string;
+  scrollLabel: string;
   stackHeading: string;
   readMoreLabel: string;
   visitLabel: string;

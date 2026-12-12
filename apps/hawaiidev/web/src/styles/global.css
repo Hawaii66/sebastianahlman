@@ -203,11 +203,22 @@ p {
 }
 
 .projects-intro {
+  position: relative;
   display: flex;
+  flex-direction: column;
   align-items: flex-start;
   height: 100svh;
   min-height: 100svh;
   padding: clamp(1.25rem, 3.5vw, 2.25rem) var(--pad) var(--pad);
+  overflow: visible;
+}
+
+.projects-intro-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  max-width: min(100%, 42rem);
+  margin-top: clamp(0.35rem, 2vh, 1.25rem);
 }
 
 .projects-intro-title {
@@ -216,6 +227,54 @@ p {
   font-weight: 600;
   letter-spacing: -0.055em;
   line-height: 0.92;
+}
+
+.projects-intro-line {
+  margin: 0;
+  color: var(--muted);
+  font-size: clamp(1.05rem, 2.4vw, 1.4rem);
+  font-weight: 400;
+  font-style: italic;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+}
+
+.projects-intro-line::before {
+  content: "– ";
+}
+
+.projects-scroll-anchor {
+  position: absolute;
+  bottom: clamp(5.5rem, 18vh, 9rem);
+  left: 0;
+  right: 0;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.projects-scroll {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+  opacity: 0;
+}
+
+.projects-scroll svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.projects-scroll.is-shown svg {
+  animation: hero-scroll-bounce 1.5s ease-in-out infinite;
 }
 
 .project-slide {
@@ -594,8 +653,13 @@ html.hero-intro .hero-scroll {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-scroll.is-shown svg {
+  .hero-scroll.is-shown svg,
+  .projects-scroll.is-shown svg {
     animation: none;
+  }
+
+  .projects-scroll {
+    opacity: 1;
   }
 }
 
@@ -947,6 +1011,10 @@ html.hero-intro .hero-flow-links a {
   .project-slide,
   .projects-intro {
     padding-right: 12rem;
+  }
+
+  .projects-scroll-anchor {
+    right: 12rem;
   }
 
   .project-slide-inner {
