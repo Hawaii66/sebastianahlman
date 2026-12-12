@@ -1,5 +1,6 @@
 ---
 import { experienceTimeline, type SiteContent } from "../data/site";
+import BuildOrbit from "./BuildOrbit.tsx";
 import ExperienceTimeline from "./ExperienceTimeline.tsx";
 import Beyond from "./Beyond.astro";
 import Feature from "./Feature.astro";
@@ -10,23 +11,33 @@ interface Props {
 }
 
 const { page } = Astro.props;
+const lang = Astro.currentLocale === "sv" ? "sv" : "en";
+const studentLabel = lang === "sv" ? "Förstaårsstudent" : "First-year student";
+const craftLabel = "Fullstack";
 ---
 
 <section class="hero hero-poster" aria-labelledby="hero-name">
-  <img class="hero-mark" src="/portrait.png" alt={page.portraitAlt} />
+  <BuildOrbit
+    client:load
+    portrait="/portrait.png"
+    portraitAlt={page.portraitAlt}
+    projects={page.orbit.map((project) => ({
+      name: project.name,
+      href: project.href,
+      image: project.image,
+    }))}
+  />
   <div class="hero-copy">
     <h1 id="hero-name" class="hero-name">{page.name}</h1>
-    <p class="hero-about">{page.about}</p>
     <p class="hero-meta">
-      <span>{page.hero}</span>
+      <span>{studentLabel}</span>
       <span aria-hidden="true">·</span>
-      <span>{page.role}</span>
+      <span>{craftLabel}</span>
     </p>
     <div class="hero-links">
       <a class="hero-email" href={`mailto:${page.email}`}>{page.email}</a>
       <a class="hero-text-link" href={page.hawaiidev}>{page.hawaiidevLabel}</a>
     </div>
-    <p class="action-note">{page.devWorkLabel}</p>
   </div>
 </section>
 
