@@ -19,6 +19,23 @@ import "../styles/global.css";
       content={`${site.name} — ${site.tagline} · ${site.program} · ${site.role}`}
     />
     <title>{site.brandAt}{site.brand}</title>
+    <style is:inline>
+      html.hero-intro .hero-flow-identity,
+      html.hero-intro .hero-flow-links a,
+      html.hero-intro .hero-flow-rule,
+      html.hero-intro .hero-flow-art,
+      html.hero-intro .hero-scroll {
+        opacity: 0;
+      }
+      html.hero-intro .hero-flow-links a {
+        transform: translateY(-0.7rem);
+      }
+    </style>
+    <script is:inline>
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        document.documentElement.classList.add("hero-intro");
+      }
+    </script>
   </head>
   <body>
     <SiteAnimations client:only="react" />
@@ -38,9 +55,27 @@ import "../styles/global.css";
           </nav>
         </div>
         <div class="hero-flow-rule">
-          <p class="hero-flow-tagline">{site.tagline}</p>
-          <p class="hero-flow-program">{site.program}</p>
-          <p class="hero-flow-role">{site.role}</p>
+          <p class="hero-flow-tagline">
+            <span class="sr-only">{site.tagline}</span>
+            <span class="hero-type-slot" aria-hidden="true">
+              <span class="hero-type-ghost">{site.tagline}</span>
+              <span class="hero-type" data-text={site.tagline}>{site.tagline}</span>
+            </span>
+          </p>
+          <p class="hero-flow-program">
+            <span class="sr-only">{site.program}</span>
+            <span class="hero-type-slot" aria-hidden="true">
+              <span class="hero-type-ghost">{site.program}</span>
+              <span class="hero-type" data-text={site.program}>{site.program}</span>
+            </span>
+          </p>
+          <p class="hero-flow-role">
+            <span class="sr-only">{site.role}</span>
+            <span class="hero-type-slot" aria-hidden="true">
+              <span class="hero-type-ghost">{site.role}</span>
+              <span class="hero-type" data-text={site.role}>{site.role}</span>
+            </span>
+          </p>
         </div>
         <div class="hero-flow-art">
           <header class="hero-flow-caption">
@@ -48,6 +83,20 @@ import "../styles/global.css";
             <p>{site.flow.line}</p>
           </header>
           <FlowScene client:only="react" />
+        </div>
+        <div class="hero-scroll-anchor">
+          <p class="hero-scroll">
+            <span>Scroll</span>
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M8 3.5v8.2M4.8 8.6 8 11.8l3.2-3.2"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"></path>
+            </svg>
+          </p>
         </div>
       </section>
 

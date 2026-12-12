@@ -31,8 +31,7 @@ body {
   min-height: 100%;
   background:
     radial-gradient(120% 80% at 80% 0%, #1a1a1a 0%, transparent 55%),
-    radial-gradient(90% 60% at 10% 40%, #151515 0%, transparent 50%),
-    var(--bg);
+    radial-gradient(90% 60% at 10% 40%, #151515 0%, transparent 50%), var(--bg);
   color: var(--ink);
   font-family: var(--font);
   font-optical-sizing: auto;
@@ -163,6 +162,25 @@ p {
   color: rgb(220 220 220 / 55%);
 }
 
+.terrain-stage {
+  position: absolute;
+  inset: 0;
+  background: #111111;
+}
+
+.terrain-mount {
+  position: absolute;
+  inset: 0;
+}
+
+.terrain-reroll {
+  position: absolute;
+  top: 50%;
+  right: 2.75rem;
+  z-index: 3;
+  transform: translateY(-50%);
+}
+
 .section {
   padding: clamp(3.5rem, 8vw, 6rem) var(--pad);
 }
@@ -182,6 +200,22 @@ p {
 .projects-rail {
   position: relative;
   border-top: 1px solid var(--line);
+}
+
+.projects-intro {
+  display: flex;
+  align-items: flex-start;
+  height: 100svh;
+  min-height: 100svh;
+  padding: clamp(1.25rem, 3.5vw, 2.25rem) var(--pad) var(--pad);
+}
+
+.projects-intro-title {
+  margin: 0;
+  font-size: clamp(3.2rem, 9vw, 6.4rem);
+  font-weight: 600;
+  letter-spacing: -0.055em;
+  line-height: 0.92;
 }
 
 .project-slide {
@@ -412,6 +446,7 @@ p {
 }
 
 .hero-flow {
+  position: relative;
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
   height: 100svh;
@@ -452,6 +487,9 @@ p {
 .hero-flow-tagline,
 .hero-flow-program,
 .hero-flow-role {
+  position: relative;
+  display: flex;
+  justify-content: center;
   width: min(42rem, 100%);
   margin: 0 auto;
   color: var(--ink);
@@ -459,7 +497,122 @@ p {
   font-weight: 500;
   letter-spacing: -0.015em;
   line-height: 1.35;
-  text-align: center;
+}
+
+.hero-type-slot {
+  display: grid;
+  justify-items: start;
+  width: max-content;
+  max-width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+
+.hero-type-slot > span {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.hero-type-ghost {
+  visibility: hidden;
+}
+
+.hero-type.is-typing::after {
+  content: "";
+  display: inline-block;
+  width: 0.07em;
+  height: 0.85em;
+  margin-left: 0.12em;
+  background: currentColor;
+  vertical-align: -0.08em;
+  animation: hero-caret 0.9s steps(1) infinite;
+}
+
+@keyframes hero-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+html.hero-intro .hero-flow-identity,
+html.hero-intro .hero-flow-links a,
+html.hero-intro .hero-flow-rule,
+html.hero-intro .hero-flow-art,
+html.hero-intro .hero-scroll {
+  opacity: 0;
+}
+
+.hero-scroll-anchor {
+  position: absolute;
+  bottom: 1.15rem;
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.hero-scroll {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.hero-scroll svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.hero-scroll.is-shown svg {
+  animation: hero-scroll-bounce 1.5s ease-in-out infinite;
+}
+
+@keyframes hero-scroll-bounce {
+  0%,
+  62%,
+  100% {
+    transform: translateY(0);
+  }
+
+  32% {
+    transform: translateY(0.42rem);
+  }
+
+  46% {
+    transform: translateY(0);
+  }
+
+  56% {
+    transform: translateY(0.18rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-scroll.is-shown svg {
+    animation: none;
+  }
+}
+
+html.hero-intro .hero-flow-links a {
+  transform: translateY(-0.7rem);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .hero-flow-program,
@@ -645,8 +798,9 @@ p {
 .not-found-code {
   margin: 0;
   color: #ffb14a;
-  font-family: ui-monospace, "SF Mono", "Cascadia Code", "Segoe UI Mono",
-    Menlo, Monaco, Consolas, monospace;
+  font-family:
+    ui-monospace, "SF Mono", "Cascadia Code", "Segoe UI Mono", Menlo, Monaco,
+    Consolas, monospace;
   font-size: clamp(3.5rem, 12vw, 7rem);
   font-weight: 600;
   letter-spacing: -0.04em;
@@ -784,7 +938,8 @@ p {
 }
 
 @media (min-width: 900px) {
-  .project-slide {
+  .project-slide,
+  .projects-intro {
     padding-right: 12rem;
   }
 

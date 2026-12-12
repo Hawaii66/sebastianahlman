@@ -14,10 +14,11 @@ import {
   TerrainConfigs,
   type WaterWaves,
 } from "@sebastianahlman/terrain";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AmbientLight,
   BufferGeometry,
+  Color,
   ConeGeometry,
   DirectionalLight,
   DoubleSide,
@@ -26,7 +27,6 @@ import {
   InstancedMesh,
   Mesh,
   MeshLambertMaterial,
-  Color,
   Object3D,
   PerspectiveCamera,
   Scene,
@@ -100,7 +100,7 @@ function groundAt(terrain: Terrain, x: number, z: number): number {
   return terrain.cells[iz * width + ix]?.height ?? 0;
 }
 
-function flockFor(terrain: Terrain): Flock {
+function flockFor(terrain: Terrain, seed: string): Flock {
   const config = BoidsConfigs[0];
   if (!config) {
     throw new Error("No boids configs");
@@ -109,6 +109,7 @@ function flockFor(terrain: Terrain): Flock {
   const peak = terrainPeak(terrain);
   return CreateFlock({
     ...options,
+    seed,
     count: FlockFamilies.reduce((sum, n) => sum + n, 0),
     families: [...FlockFamilies],
     size: flightSize(terrain, peak),
@@ -861,7 +862,15 @@ function placeCamera(camera: PerspectiveCamera, bounds: Bounds) {
   camera.updateProjectionMatrix();
 }
 
+function nextTerrainSeed(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return `terrain-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
 export default function TerrainScene() {
+  const [seed, setSeed] = useState(DefaultSeed);
   const mountRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<Scene | null>(null);
   const meshRef = useRef<Mesh | null>(null);
@@ -1067,8 +1076,8 @@ export default function TerrainScene() {
       return;
     }
 
-    const terrain = terrainFor(DefaultType, DefaultSeed);
-    const waves = CreateWaterWaves(terrain, DefaultSeed);
+    const terrain = terrainFor(DefaultType, seed);
+    const waves = CreateWaterWaves(terrain, seed);
     const next = terracedGeometry(terrain, waves.amplitudes);
     const previous = mesh.geometry;
     mesh.geometry = next;
@@ -1082,7 +1091,7 @@ export default function TerrainScene() {
     playbackRef.current = playback;
     applyWater(playback, performance.now());
 
-    const flock = flockFor(terrain);
+    const flock = flockFor(terrain, seed);
     flockRef.current = flock;
     const previousBirds = birdsRef.current;
     if (previousBirds) {
@@ -1114,16 +1123,32 @@ export default function TerrainScene() {
         flockRef.current = null;
       }
     };
-  }, []);
+  }, [seed]);
 
   return (
-    <div
-      ref={mountRef}
-      style={{
-        position: "absolute",
-        inset: 0,
-        background: "#111111",
-      }}
-    />
+    <div className="terrain-stage">
+      <div ref={mountRef} className="terrain-mount" />
+      <button
+        type="button"
+        className="balls-rerun terrain-reroll"
+        aria-label="Reroll terrain"
+        onClick={() => setSeed(nextTerrainSeed())}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M21 12a9 9 0 1 1-2.6-6.3" />
+          <path d="M21 3v6h-6" />
+        </svg>
+      </button>
+    </div>
   );
 }
