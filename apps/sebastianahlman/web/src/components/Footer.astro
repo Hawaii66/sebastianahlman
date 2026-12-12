@@ -1,62 +1,16 @@
 ---
 import type { SiteContent } from "../data/site";
-import DisintegratingGallery from "./DisintegratingGallery.tsx";
 
 interface Props {
   page: SiteContent;
-  showMarquee?: boolean;
 }
 
-const { page, showMarquee = false } = Astro.props;
+const { page } = Astro.props;
 ---
 
-{
-  showMarquee ? (
-    <footer class="site-end">
-      <div class="love-marquee" aria-label={page.loveOfGame}>
-        <div class="love-marquee-track">
-          {[0, 1, 2, 3].map((index) => (
-            <p
-              class="love-marquee-text"
-              aria-hidden={index === 0 ? undefined : "true"}
-            >
-              {page.loveOfGame}
-              <span class="love-marquee-dot" aria-hidden="true">●</span>
-            </p>
-          ))}
-        </div>
-      </div>
-      <div class="site-end-gallery">
-        <DisintegratingGallery
-          client:visible
-          images={page.displates}
-          label={page.galleryLabel}
-        />
-      </div>
-      <div class="site-end-bar">
-        <div class="site-end-bar-inner">
-          <div class="site-end-brand">
-            <span class="site-end-name">{page.name}</span>
-            <a class="site-end-meta" href={page.hawaiidev}>@hawaiidev</a>
-            <a class="site-end-meta" href={`mailto:${page.email}`}>{page.email}</a>
-          </div>
-          <nav class="site-end-links" aria-label={page.navLabel}>
-            <a href="/cv">{page.cvLabel}</a>
-            <a href={page.github}>{page.githubLabel}</a>
-            <div class="site-end-credit">
-              <a href={page.hawaiidev}>{page.hawaiidevLabel}</a>
-              <span>© 2026</span>
-            </div>
-          </nav>
-        </div>
-      </div>
-    </footer>
-  ) : (
-    <footer class="site-footer">
-      <span>{page.name}</span>
-      <a href="/cv">{page.cvLabel}</a>
-      <a href={page.github}>{page.githubLabel}</a>
-      <a href={page.hawaiidev}>{page.hawaiidevLabel}</a>
-    </footer>
-  )
-}
+<footer class="site-footer">
+  <span>{page.name}</span>
+  <a href="/cv">{page.cvLabel}</a>
+  <a href={page.github}>{page.githubLabel}</a>
+  <a href={page.hawaiidev}>{page.hawaiidevLabel}</a>
+</footer>

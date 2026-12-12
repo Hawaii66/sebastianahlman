@@ -7,11 +7,6 @@ const lang: Locale = Astro.currentLocale === "sv" ? "sv" : "en";
 const page = content[lang];
 ---
 
-<Base
-  title={page.name}
-  description={page.description}
-  showLanguageSwitch
-  showLoveMarquee
->
+<Base title={page.name} description={page.description} showLanguageSwitch>
   <HomePage page={page} />
 </Base>

@@ -109,6 +109,8 @@ export function buildSiteContent(locale: Locale): SiteContent {
     contactLabel: ui.contactLabel[locale],
     devWorkLabel: ui.devWorkLabel[locale],
     allProjectsLabel: ui.allProjectsLabel[locale],
+    notFoundTitle: ui.notFoundTitle[locale],
+    notFoundBack: ui.notFoundBack[locale],
     headings: headingsFor(locale),
     about: about[locale],
     now: nowFor(locale),

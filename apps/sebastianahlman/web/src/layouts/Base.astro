@@ -9,14 +9,18 @@ interface Props {
   title: string;
   description: string;
   showLanguageSwitch?: boolean;
-  showLoveMarquee?: boolean;
+  localePath?: string;
+  bodyClass?: string;
+  themeColor?: string;
 }
 
 const {
   title,
   description,
   showLanguageSwitch = false,
-  showLoveMarquee = false,
+  localePath,
+  bodyClass,
+  themeColor = "#ffffff",
 } = Astro.props;
 const lang: Locale = Astro.currentLocale === "sv" ? "sv" : "en";
 const page = content[lang];
@@ -34,7 +38,7 @@ const image = new URL("/portrait.png", Astro.site);
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content={themeColor} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
@@ -43,24 +47,32 @@ const image = new URL("/portrait.png", Astro.site);
     {
       showLanguageSwitch && (
         <>
-          <link rel="alternate" hreflang="en" href={getAbsoluteLocaleUrl("en")} />
-          <link rel="alternate" hreflang="sv" href={getAbsoluteLocaleUrl("sv")} />
+          <link
+            rel="alternate"
+            hreflang="en"
+            href={getAbsoluteLocaleUrl("en", localePath)}
+          />
+          <link
+            rel="alternate"
+            hreflang="sv"
+            href={getAbsoluteLocaleUrl("sv", localePath)}
+          />
           <link
             rel="alternate"
             hreflang="x-default"
-            href={getAbsoluteLocaleUrl("en")}
+            href={getAbsoluteLocaleUrl("en", localePath)}
           />
         </>
       )
     }
   </head>
-  <body>
+  <body class={bodyClass}>
     <a class="skip" href="#content">{page.skip}</a>
     <Header
       languageSwitch={
         showLanguageSwitch
           ? {
-              href: getRelativeLocaleUrl(other),
+              href: getRelativeLocaleUrl(other, localePath),
               label: other,
               hreflang: other,
             }
@@ -70,6 +82,8 @@ const image = new URL("/portrait.png", Astro.site);
     <main id="content">
       <slot />
     </main>
-    <Footer page={page} showMarquee={showLoveMarquee} />
+    <slot name="footer">
+      <Footer page={page} />
+    </slot>
   </body>
 </html>

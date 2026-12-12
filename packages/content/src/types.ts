@@ -122,6 +122,8 @@ export type SiteContent = {
   contactLabel: string;
   devWorkLabel: string;
   allProjectsLabel: string;
+  notFoundTitle: string;
+  notFoundBack: string;
   headings: {
     about: string;
     now: string;
