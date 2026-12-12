@@ -50,6 +50,16 @@ export const allProjectsLabel: Localized = {
   sv: "Alla projekt →",
 };
 
+export const notFoundTitle: Localized = {
+  en: "Page not found",
+  sv: "Sidan hittades inte",
+};
+
+export const notFoundBack: Localized = {
+  en: "Back home",
+  sv: "Till startsidan",
+};
+
 export const headings = {
   about: { en: "About", sv: "Om" },
   now: { en: "Right now", sv: "Just nu" },

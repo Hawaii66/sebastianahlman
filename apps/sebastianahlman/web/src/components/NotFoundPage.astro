@@ -1,0 +1,69 @@
+---
+import { getRelativeLocaleUrl } from "astro:i18n";
+import { content, type Locale } from "../data/site";
+import Base from "../layouts/Base.astro";
+import DisintegratingGallery from "./DisintegratingGallery.tsx";
+
+const lang: Locale = Astro.currentLocale === "sv" ? "sv" : "en";
+const page = content[lang];
+---
+
+<Base
+  title={`404 — ${page.name}`}
+  description={page.notFoundTitle}
+  showLanguageSwitch
+  localePath="404"
+  bodyClass="not-found-page"
+  themeColor="#131b2b"
+>
+  <div class="not-found-copy">
+    <p class="not-found-code">404</p>
+    <h1 class="not-found-title">{page.notFoundTitle}</h1>
+    <p class="not-found-back">
+      <a href={getRelativeLocaleUrl(lang)}>{page.notFoundBack}</a>
+    </p>
+  </div>
+  <footer slot="footer" class="site-end">
+    <div class="love-marquee" aria-label={page.loveOfGame}>
+      <div class="love-marquee-track">
+        {
+          [0, 1, 2, 3].map((index) => (
+            <p
+              class="love-marquee-text"
+              aria-hidden={index === 0 ? undefined : "true"}
+            >
+              {page.loveOfGame.slice(0, page.loveOfGame.indexOf(" of"))}
+              <br class="love-marquee-break" />{" "}
+              {page.loveOfGame.slice(page.loveOfGame.indexOf(" of") + 1)}
+              <span class="love-marquee-dot" aria-hidden="true">●</span>
+            </p>
+          ))
+        }
+      </div>
+    </div>
+    <div class="site-end-gallery">
+      <DisintegratingGallery
+        client:load
+        images={page.displates}
+        label={page.galleryLabel}
+      />
+    </div>
+    <div class="site-end-bar">
+      <div class="site-end-bar-inner">
+        <div class="site-end-brand">
+          <span class="site-end-name">{page.name}</span>
+          <a class="site-end-meta" href={page.hawaiidev}>@hawaiidev</a>
+          <a class="site-end-meta" href={`mailto:${page.email}`}>{page.email}</a>
+        </div>
+        <nav class="site-end-links" aria-label={page.navLabel}>
+          <a href="/cv">{page.cvLabel}</a>
+          <a href={page.github}>{page.githubLabel}</a>
+          <div class="site-end-credit">
+            <a href={page.hawaiidev}>{page.hawaiidevLabel}</a>
+            <span>© 2026</span>
+          </div>
+        </nav>
+      </div>
+    </div>
+  </footer>
+</Base>
