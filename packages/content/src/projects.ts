@@ -256,15 +256,6 @@ export const orbitEntries: OrbitEntry[] = [
     line: todo,
   },
   {
-    id: "beneit",
-    name: "beneit",
-    href: "https://hawaiidev.sh/projects",
-    line: {
-      en: "Bene IT AB.",
-      sv: "Bene IT AB.",
-    },
-  },
-  {
     id: "iportalen",
     name: "iportalen",
     href: "https://i-portalen.se",
