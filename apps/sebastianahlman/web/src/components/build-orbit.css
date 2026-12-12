@@ -38,7 +38,7 @@
   line-height: 1.2;
   text-align: center;
   white-space: nowrap;
-  box-shadow: 0 0.3rem 0.55rem rgb(28 25 21 / 10%);
+  box-shadow: 0 0.3rem 0.55rem var(--shadow);
 }
 
 .orbit.is-paused .orbit-spin {
@@ -57,7 +57,7 @@
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 50%;
-  background: #f4f4f5;
+  background: var(--surface);
 }
 
 .orbit-portrait {
@@ -79,7 +79,7 @@
   position: fixed;
   border-radius: 50%;
   object-fit: cover;
-  box-shadow: 0 0.35rem 0.7rem rgb(28 25 21 / 18%);
+  box-shadow: 0 0.35rem 0.7rem var(--shadow-strong);
   pointer-events: none;
 }
 
@@ -91,7 +91,7 @@
   border: 1px solid var(--line);
   border-radius: 0.55rem;
   background: var(--paper);
-  box-shadow: 0 0.8rem 1.6rem rgb(28 25 21 / 18%);
+  box-shadow: 0 0.8rem 1.6rem var(--shadow-strong);
   pointer-events: none;
 }
 

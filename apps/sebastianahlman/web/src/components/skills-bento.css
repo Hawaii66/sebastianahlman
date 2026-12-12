@@ -23,7 +23,7 @@
   border: 1px solid var(--line);
   border-radius: 1.15rem;
   background: transparent;
-  box-shadow: 0 0.45rem 1.15rem rgb(28 25 21 / 8%);
+  box-shadow: 0 0.45rem 1.15rem var(--shadow);
 }
 
 .skills-cell-title {
@@ -85,7 +85,7 @@
   border: 1px solid var(--line);
   border-radius: 0.35rem;
   background: transparent;
-  box-shadow: 0 0.15rem 0.4rem rgb(28 25 21 / 8%);
+  box-shadow: 0 0.15rem 0.4rem var(--shadow);
   color: var(--accent);
   font-family: var(--serif);
   font-size: 0.72rem;
@@ -106,7 +106,7 @@
   padding: 1.5rem 1.25rem;
   border-color: var(--line);
   background: transparent;
-  box-shadow: 0 0.45rem 1.15rem rgb(28 25 21 / 8%);
+  box-shadow: 0 0.45rem 1.15rem var(--shadow);
   text-align: center;
 }
 

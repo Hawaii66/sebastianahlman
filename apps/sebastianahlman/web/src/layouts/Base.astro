@@ -3,6 +3,7 @@ import { getAbsoluteLocaleUrl, getRelativeLocaleUrl } from "astro:i18n";
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
 import { content, type Locale } from "../data/site";
+import { THEME_INIT_SCRIPT } from "../lib/theme";
 import "../styles/global.css";
 
 interface Props {
@@ -12,6 +13,7 @@ interface Props {
   localePath?: string;
   bodyClass?: string;
   themeColor?: string;
+  lockThemeColor?: boolean;
 }
 
 const {
@@ -21,6 +23,7 @@ const {
   localePath,
   bodyClass,
   themeColor = "#ffffff",
+  lockThemeColor = false,
 } = Astro.props;
 const lang: Locale = Astro.currentLocale === "sv" ? "sv" : "en";
 const page = content[lang];
@@ -38,12 +41,17 @@ const image = new URL("/portrait.png", Astro.site);
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <meta name="theme-color" content={themeColor} />
+    <meta
+      name="theme-color"
+      content={themeColor}
+      data-theme-color-fixed={lockThemeColor ? "true" : undefined}
+    />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={image} />
+    <script is:inline set:html={THEME_INIT_SCRIPT} />
     {
       showLanguageSwitch && (
         <>
